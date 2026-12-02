@@ -53,6 +53,18 @@ The app contacts klipa.tv only on explicit user action:
   button attempts to clear the system clipboard after 60 seconds if unchanged
   while the app remains open; OS clipboard history and external clipboard
   managers are outside the app's control.
+- **Klipa Connect zero-knowledge QR pairing:** starts only when the user clicks
+  "Pair with QR code from phone". Requests a token-bound one-shot relay slot
+  (`X-Klipa-Require-Claim-Token: 1`, redirects disabled, 64 KiB response cap),
+  generates a fresh 256-bit ephemeral pairing key locally, and encodes
+  `https://klipa.tv/p/sync#code=XXX-XXX&key=<base64url>` into a locally rendered
+  QR code so the pairing key stays strictly in the URL fragment and never
+  reaches `klipa.tv`. The phone encrypts the 32-byte household master key using
+  HKDF-SHA256 (`klipa-connect-pair-v1`, info `XXX-XXX`) + AES-256-GCM bound to
+  `klipa-connect-pair-v1:XXX-XXX` AAD (`connect_pair_v1` closed envelope). Any
+  unprotected slot, wrong pairing key, wrong code, or tampered/unexpected
+  payload fails closed without modifying local state; the ephemeral pairing key
+  and relay socket are cleared on receipt, expiration, error, or cancellation.
 
 Provider network traffic goes directly to the user-configured source. The app
 has no analytics, heartbeat, remote configuration, guide proxy, or background

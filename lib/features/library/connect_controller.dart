@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/connect_client.dart';
+import '../../data/connect_pair_service.dart';
 import '../../data/connect_service.dart';
 import '../../data/database_key_store.dart';
 import '../../data/encrypted_library_database.dart';
@@ -13,6 +14,15 @@ import 'library_controller.dart';
 final connectTransportFactoryProvider = Provider<ConnectTransport Function()>(
   (ref) => HttpConnectTransport.new,
 );
+
+final connectPairRelayFactoryProvider = Provider<ConnectPairRelay Function()>(
+  (ref) => HttpConnectPairRelay.new,
+);
+
+final connectPairServiceProvider = Provider<ConnectPairService>((ref) {
+  final relayFactory = ref.watch(connectPairRelayFactoryProvider);
+  return ConnectPairService(relayFactory: relayFactory);
+});
 
 final connectServiceProvider = Provider<ConnectService?>((ref) {
   final store = ref.watch(libraryStoreProvider);
