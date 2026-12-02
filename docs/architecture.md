@@ -41,10 +41,12 @@ these are implemented and tested:
 6. Tests showing secrets are absent from database bytes and diagnostics.
 
 The key-protection and encrypted-database primitives are wired into the Windows
-runtime. Schema v4 uses explicit transactional migration, separates list
+runtime. Schema v5 uses explicit transactional migration, separates list
 metadata from source and channel secrets, replaces source snapshots atomically,
-preserves stable favorites, and stores provider guide identity plus bounded EPG
-snapshots. Programme replacement is transactional, so a failed refresh retains
+preserves stable favorites, stores provider guide identity plus bounded EPG
+snapshots, and commits the Klipa Connect key, cursor, and version-bound
+encrypted merge base in the same SQLite transaction as synced library writes.
+Programme replacement is transactional, so a failed refresh retains
 the previous unexpired guide. Exact `(source, guide ID)` joins prevent channel
 name guessing. Database/WAL/SHM secret scans and reset primitives are covered.
 Save and startup restore run off the UI isolate. DPAPI,
@@ -71,13 +73,16 @@ only and never refreshes over the network.
 
 Install and application startup do not perform network requests. The source
 transfer client contacts klipa.tv only after the user generates a one-time
-code. It closes on receipt, cancellation or failure. Provider import starts
-after the user reviews and confirms the received source. Playlist, guide,
-artwork, and media requests are
-allowed only toward user-configured provider locations after the relevant user
-action. Xtream XMLTV is derived from the saved provider origin; M3U XMLTV
-requires an explicit URL and is never guessed or discovered. A promotional
-Klipa link must be an explicit action that opens the system browser.
+code, and closes on receipt, cancellation or failure. Provider import starts
+after the user reviews and confirms the received source. Klipa Connect contacts
+`klipa.tv/sync/v1/snapshot` only when the user explicitly clicks Create, Join,
+Sync now, or Delete from server; all encryption, decryption, compression, and
+3-way merging run off the UI isolate, and the synced library plus cursor commit
+atomically in one SQLite transaction. Playlist, guide, artwork, and media
+requests are allowed only toward user-configured provider locations after the
+relevant user action. Xtream XMLTV is derived from the saved provider origin;
+M3U XMLTV requires an explicit URL and is never guessed or discovered. A
+promotional Klipa link must be an explicit action that opens the system browser.
 
 The bounded Dart client validates every app-managed destination and redirect.
 Playback is the deliberate exception: after top-level validation, libmpv may

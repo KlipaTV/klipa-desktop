@@ -28,6 +28,9 @@ Public source, pre-release candidate (one tagged Linux release exists; see the
 - Strict HTTP(S), redirect, size, header, protocol and private-network controls
 - Receive one M3U URL or Xtream login from Klipa on your phone with a one-time
   code. Review the source and confirm before the desktop app connects to it.
+- Optional manual end-to-end encrypted household sync (Klipa Connect) across
+  phone, TV, and desktop using a 256-bit recovery key that never leaves your
+  devices; sync never runs at startup or in the background.
 - Import-time disclosure that HLS/DASH sources may choose nested media hosts;
   the lightweight player trusts each user-added source for destinations while
   continuing to treat its metadata and media as untrusted input

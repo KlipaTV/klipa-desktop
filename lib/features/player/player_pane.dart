@@ -147,7 +147,9 @@ class _PlayerPaneState extends State<PlayerPane> {
       _listenToWindow();
     }
     if (widget.channel?.id != oldWidget.channel?.id ||
-        widget.channel?.sourceId != oldWidget.channel?.sourceId) {
+        widget.channel?.sourceId != oldWidget.channel?.sourceId ||
+        widget.channel?.allowsPrivateNetwork !=
+            oldWidget.channel?.allowsPrivateNetwork) {
       if (widget.channel case final channel?) {
         _requestOpen(channel);
       } else {
