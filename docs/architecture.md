@@ -76,9 +76,12 @@ transfer client contacts klipa.tv only after the user generates a one-time
 code, and closes on receipt, cancellation or failure. Provider import starts
 after the user reviews and confirms the received source. Klipa Connect contacts
 `klipa.tv/sync/v1/snapshot` only when the user explicitly clicks Create, Join,
-Sync now, or Delete from server; all encryption, decryption, compression, and
-3-way merging run off the UI isolate, and the synced library plus cursor commit
-atomically in one SQLite transaction. Playlist, guide, artwork, and media
+Sync now, or Delete from server, and contacts `klipa.tv/pair/*` only when the
+user explicitly starts QR pairing to receive an end-to-end encrypted household
+key from a connected phone; all encryption, decryption, compression, and
+3-way merging run off the UI isolate, QR matrices are rendered by a small
+zero-dependency pure-Dart ISO/IEC 18004 encoder, and the synced library plus
+cursor commit atomically in one SQLite transaction. Playlist, guide, artwork, and media
 requests are allowed only toward user-configured provider locations after the
 relevant user action. Xtream XMLTV is derived from the saved provider origin;
 M3U XMLTV requires an explicit URL and is never guessed or discovered. A

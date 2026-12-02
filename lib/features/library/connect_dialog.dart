@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_theme.dart';
+import '../../data/connect_pair_service.dart';
 import 'connect_controller.dart';
 import 'library_controller.dart';
+import 'qr_code_view.dart';
 import 'source_transfer_dialog.dart';
 
 enum _SetupMode { join, create }
@@ -26,6 +28,15 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
   var _mergeWithLocal = true;
   String? _revealedCode;
 
+  var _qrActive = false;
+  var _qrStarting = false;
+  var _qrGeneration = 0;
+  ConnectPairSession? _qrSession;
+  String? _qrError;
+  String? _qrNotice;
+  Timer? _qrClipboardTimer;
+  String? _pendingQrClipboard;
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +51,10 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
 
   @override
   void dispose() {
+    _cancelQrSession(updateState: false);
+    _qrClipboardTimer?.cancel();
+    _qrClipboardTimer = null;
+    _pendingQrClipboard = null;
     _codeController.clear();
     _codeController.dispose();
     _revealedCode = null;
@@ -304,37 +319,56 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
         onSelectionChanged: connect.isBusy
             ? null
             : (selection) {
+                if (selection.first != _SetupMode.join && _qrActive) {
+                  _cancelQrSession(updateState: false);
+                }
                 ref.read(connectControllerProvider.notifier).clearNotices();
                 setState(() => _mode = selection.first);
               },
       ),
       const SizedBox(height: 16),
       if (_mode == _SetupMode.join) ...[
-        TextField(
-          key: const Key('connect-code-field'),
-          controller: _codeController,
-          enabled: !connect.isBusy,
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          minLines: 2,
-          maxLines: 3,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontFamilyFallback: ['Consolas', 'DejaVu Sans Mono'],
-            fontSize: 13,
-          ),
-          decoration: InputDecoration(
-            labelText: 'Recovery code or QR link',
-            hintText: 'XXXX-XXXX-XXXX-… or klipa-connect:v1:…',
-            suffixIcon: IconButton(
-              key: const Key('connect-paste-code'),
-              tooltip: 'Paste',
-              onPressed: connect.isBusy ? null : _pasteCode,
-              icon: const Icon(Icons.content_paste_rounded, size: 19),
+        if (_qrActive)
+          _buildQrPairingCard(context, connect)
+        else ...[
+          TextField(
+            key: const Key('connect-code-field'),
+            controller: _codeController,
+            enabled: !connect.isBusy,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            minLines: 2,
+            maxLines: 3,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontFamilyFallback: ['Consolas', 'DejaVu Sans Mono'],
+              fontSize: 13,
+            ),
+            decoration: InputDecoration(
+              labelText: 'Recovery code or QR link',
+              hintText: 'XXXX-XXXX-XXXX-… or klipa-connect:v1:…',
+              suffixIcon: IconButton(
+                key: const Key('connect-paste-code'),
+                tooltip: 'Paste',
+                onPressed: connect.isBusy ? null : _pasteCode,
+                icon: const Icon(Icons.content_paste_rounded, size: 19),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('connect-start-qr'),
+              onPressed: connect.isBusy
+                  ? null
+                  : () => unawaited(_startQrPairing()),
+              icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+              label: const Text('Pair with QR code from phone'),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         const ProviderTrustNotice(),
         if (hasLocalSources) ...[
@@ -372,6 +406,160 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
     ],
   );
 
+  Widget _buildQrPairingCard(BuildContext context, ConnectUiState connect) {
+    final session = _qrSession;
+    final error = _qrError;
+    return Container(
+      key: const Key('connect-qr-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: KlipaColors.inkSurface,
+        borderRadius: BorderRadius.circular(KlipaRadius.control),
+        border: Border.all(color: KlipaColors.borderStrong),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_qrStarting) ...[
+            const Text(
+              'Creating one-time QR code…',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            const LinearProgressIndicator(),
+          ] else if (error != null) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                key: const Key('connect-qr-error'),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const Key('connect-qr-retry'),
+                  onPressed: connect.isBusy
+                      ? null
+                      : () => unawaited(_startQrPairing()),
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: const Text('Generate new QR code'),
+                ),
+                TextButton(
+                  key: const Key('connect-qr-cancel'),
+                  onPressed: connect.isBusy ? null : _cancelQrSession,
+                  child: const Text('Use recovery code instead'),
+                ),
+              ],
+            ),
+          ] else if (session != null) ...[
+            const Text(
+              'Scan this QR code with Klipa on your connected phone and '
+              'confirm the 6-digit code below. Your pairing key stays in the '
+              'QR code and never reaches klipa.tv.',
+              style: TextStyle(
+                color: KlipaColors.foregroundMuted,
+                fontSize: 12.5,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Center(
+              child: QrCodeView(
+                key: const Key('connect-qr-view'),
+                matrix: session.qrMatrix,
+                size: 196,
+                semanticsLabel: 'Klipa Connect QR code',
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Confirmation code',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: KlipaColors.foregroundDim,
+                fontSize: 11.5,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              session.code,
+              key: const Key('connect-qr-code-text'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontFamilyFallback: ['Consolas', 'DejaVu Sans Mono'],
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 4,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Waiting for confirmation on your phone…',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: KlipaColors.foregroundDim,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_qrNotice case final notice?) ...[
+              const SizedBox(height: 8),
+              Text(
+                notice,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: KlipaColors.foregroundMuted,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('connect-qr-copy-link'),
+                  onPressed: () => unawaited(_copyQrLink(session.qrUri)),
+                  icon: const Icon(Icons.copy_rounded, size: 16),
+                  label: const Text('Copy pairing link'),
+                ),
+                TextButton(
+                  key: const Key('connect-qr-cancel'),
+                  onPressed: connect.isBusy ? null : _cancelQrSession,
+                  child: const Text('Use recovery code instead'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   List<Widget> _buildActions(
     BuildContext context,
     ConnectUiState connect,
@@ -389,7 +577,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
           icon: const Icon(Icons.sync_rounded, size: 18),
           label: const Text('Sync now'),
         )
-      else if (_mode == _SetupMode.join)
+      else if (_mode == _SetupMode.join && !_qrActive)
         FilledButton(
           key: const Key('connect-join-submit'),
           onPressed: connect.isBusy
@@ -397,13 +585,146 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
               : () => _join(hasLocalSources: hasLocalSources),
           child: const Text('Join household'),
         )
-      else
+      else if (_mode == _SetupMode.create)
         FilledButton(
           key: const Key('connect-create-submit'),
           onPressed: connect.isBusy ? null : _create,
           child: const Text('Create household'),
         ),
   ];
+
+  void _cancelQrSession({bool updateState = true}) {
+    _qrGeneration++;
+    _qrSession?.cancel();
+    _qrSession = null;
+    if (updateState && mounted) {
+      setState(() {
+        _qrActive = false;
+        _qrStarting = false;
+        _qrError = null;
+        _qrNotice = null;
+      });
+    } else {
+      _qrActive = false;
+      _qrStarting = false;
+      _qrError = null;
+      _qrNotice = null;
+    }
+  }
+
+  Future<void> _startQrPairing() async {
+    _qrSession?.cancel();
+    _qrSession = null;
+    final generation = ++_qrGeneration;
+    ref.read(connectControllerProvider.notifier).clearNotices();
+    setState(() {
+      _qrActive = true;
+      _qrStarting = true;
+      _qrError = null;
+      _qrNotice = null;
+    });
+
+    final service = ref.read(connectPairServiceProvider);
+    ConnectPairSession session;
+    try {
+      session = await service.startSession();
+    } on ConnectPairException catch (error) {
+      if (!mounted || generation != _qrGeneration) return;
+      setState(() {
+        _qrStarting = false;
+        _qrError = _qrErrorText(error.kind);
+      });
+      return;
+    } on Object {
+      if (!mounted || generation != _qrGeneration) return;
+      setState(() {
+        _qrStarting = false;
+        _qrError = _qrErrorText(ConnectPairErrorKind.network);
+      });
+      return;
+    }
+
+    if (!mounted || generation != _qrGeneration) {
+      session.cancel();
+      return;
+    }
+    setState(() {
+      _qrStarting = false;
+      _qrSession = session;
+    });
+
+    final outcome = await session.waitForPayload();
+    if (!mounted || generation != _qrGeneration) return;
+
+    switch (outcome) {
+      case ConnectPairCancelled():
+        return;
+      case ConnectPairExpired():
+        setState(() {
+          _qrSession = null;
+          _qrError = 'This QR code expired. Generate a new one to continue.';
+        });
+      case ConnectPairTampered():
+        setState(() {
+          _qrSession = null;
+          _qrError =
+              'Could not verify the received key. Generate a new QR code and '
+              'try again.';
+        });
+      case ConnectPairFailed(:final kind):
+        setState(() {
+          _qrSession = null;
+          _qrError = _qrErrorText(kind);
+        });
+      case ConnectPairReceived(:final qrPayload):
+        setState(() {
+          _qrSession = null;
+          _qrActive = false;
+          _qrStarting = false;
+          _qrError = null;
+          _qrNotice = null;
+        });
+        final hasLocalSources = ref
+            .read(libraryControllerProvider)
+            .sources
+            .isNotEmpty;
+        await _joinWithPayload(qrPayload, hasLocalSources: hasLocalSources);
+    }
+  }
+
+  Future<void> _copyQrLink(String link) async {
+    await Clipboard.setData(ClipboardData(text: link));
+    if (!mounted) return;
+    _pendingQrClipboard = link;
+    _qrClipboardTimer?.cancel();
+    _qrClipboardTimer = Timer(ConnectController.clipboardClearDelay, () {
+      final expected = _pendingQrClipboard;
+      _pendingQrClipboard = null;
+      if (expected == null) return;
+      unawaited(
+        Clipboard.getData(Clipboard.kTextPlain).then((current) {
+          if (current?.text == expected) {
+            return Clipboard.setData(const ClipboardData(text: ''));
+          }
+        }),
+      );
+    });
+    setState(() {
+      _qrNotice =
+          'Pairing link copied. Paste it in Klipa on your phone under '
+          'Klipa Connect → Link a TV or computer.';
+    });
+  }
+
+  String _qrErrorText(ConnectPairErrorKind kind) => switch (kind) {
+    ConnectPairErrorKind.rateLimited =>
+      'Too many pairing attempts. Wait a minute and try again.',
+    ConnectPairErrorKind.capacity =>
+      'Klipa pairing is temporarily busy. Try again in a moment.',
+    ConnectPairErrorKind.network || ConnectPairErrorKind.unexpected =>
+      'Could not reach klipa.tv to start QR pairing. Check your connection '
+          'and try again.',
+  };
 
   Future<void> _pasteCode() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -423,7 +744,19 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
   Future<void> _join({required bool hasLocalSources}) async {
     final raw = _codeController.text.trim();
     if (raw.isEmpty) return;
+    final joined = await _joinWithPayload(
+      raw,
+      hasLocalSources: hasLocalSources,
+    );
+    if (mounted && joined) {
+      _codeController.clear();
+    }
+  }
 
+  Future<bool> _joinWithPayload(
+    String raw, {
+    required bool hasLocalSources,
+  }) async {
     final merge = !hasLocalSources || _mergeWithLocal;
     if (!merge) {
       final confirmed = await showDialog<bool>(
@@ -450,18 +783,16 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
           ],
         ),
       );
-      if (confirmed != true || !mounted) return;
+      if (confirmed != true || !mounted) return false;
     }
 
-    final joined = await ref
+    return ref
         .read(connectControllerProvider.notifier)
         .joinHousehold(
           raw,
           mergeWithLocal: merge,
           onStopPlayback: widget.onStopPlayback,
         );
-    if (!mounted || !joined) return;
-    _codeController.clear();
   }
 
   Future<void> _syncNow() async {
