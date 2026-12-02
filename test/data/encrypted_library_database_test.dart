@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -525,6 +526,119 @@ void main() {
     expect(await File('$databasePath-wal').exists(), isFalse);
     expect(await File('$databasePath-shm').exists(), isFalse);
   });
+
+  test(
+    'sanitizes SqliteException errors in replaceSourceSnapshot so credentials never leak',
+    () {
+      final database = EncryptedLibraryDatabase.open(
+        path: databasePath,
+        key: _key(),
+      );
+      database.close();
+
+      // Inject a trigger that aborts source_secrets writes with a SqliteException.
+      final raw = sqlite3.open(databasePath);
+      final key = _key();
+      final hexKey = key
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+          .join();
+      try {
+        raw
+          ..execute("PRAGMA key = '$hexKey'")
+          ..execute('''
+            CREATE TRIGGER abort_secret_write
+            BEFORE INSERT ON source_secrets
+            BEGIN
+              SELECT RAISE(ABORT, 'synthetic_sqlite_abort');
+            END
+          ''');
+      } finally {
+        key.fillRange(0, key.length, 0);
+        raw.close();
+      }
+
+      const secretUser = 'KLIPA_BOUND_USER_9191';
+      const secretPass = 'KLIPA_BOUND_PASS_8282';
+      final reopened = EncryptedLibraryDatabase.open(
+        path: databasePath,
+        key: _key(),
+      );
+      try {
+        expect(
+          () => reopened.replaceSourceSnapshot(
+            source: _source(),
+            username: secretUser,
+            password: secretPass,
+            channels: [
+              _channel(name: 'One', stream: 'https://stream.invalid/1'),
+            ],
+          ),
+          throwsA(
+            isA<LibraryDatabaseException>().having(
+              (error) => error.toString(),
+              'message',
+              allOf(
+                isNot(contains(secretUser)),
+                isNot(contains(secretPass)),
+                isNot(contains('SqliteException')),
+                isNot(contains('synthetic_sqlite_abort')),
+              ),
+            ),
+          ),
+        );
+      } finally {
+        reopened.close();
+      }
+    },
+  );
+
+  test(
+    'concurrent startup opens safely serialize the v4-to-v5 schema migration',
+    () async {
+      // Seed a v5 database, then roll it back to an authentic v4 schema.
+      final seed = EncryptedLibraryDatabase.open(
+        path: databasePath,
+        key: _key(),
+      );
+      seed.close();
+
+      final raw = sqlite3.open(databasePath);
+      final key = _key();
+      final hexKey = key
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+          .join();
+      try {
+        raw
+          ..execute("PRAGMA key = '$hexKey'")
+          ..execute('DROP TABLE connect_base')
+          ..execute(
+            "UPDATE app_metadata SET value = '4' WHERE key = 'schema_version'",
+          );
+      } finally {
+        key.fillRange(0, key.length, 0);
+        raw.close();
+      }
+
+      // Open the v4 database concurrently across 4 worker isolates.
+      final path = databasePath;
+      final versions = await Future.wait([
+        for (var i = 0; i < 4; i++)
+          Isolate.run(() {
+            final db = EncryptedLibraryDatabase.open(
+              path: path,
+              key: Uint8List.fromList(List<int>.generate(32, (index) => index)),
+            );
+            try {
+              return db.currentSchemaVersion;
+            } finally {
+              db.close();
+            }
+          }),
+      ]);
+
+      expect(versions, everyElement(EncryptedLibraryDatabase.schemaVersion));
+    },
+  );
 }
 
 Uint8List _key() =>

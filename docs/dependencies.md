@@ -1,10 +1,11 @@
 # Runtime dependencies
 
-Direct runtime package budget: **13 / 14** (Flutter SDK excluded).
+Direct runtime package budget: **15** (Flutter SDK excluded).
 
 | Package | Why it exists | Native code | License/release gate |
 |---|---|---|---|
 | `crypto` | Stable SHA-256 identities without custom hashing | No | BSD-3-Clause |
+| `cryptography` | Audited AES-256-GCM and HKDF-SHA256 for Klipa Connect end-to-end encrypted sync | No | Apache-2.0 |
 | `ffi` | Auditable native allocation for the narrow DPAPI wrapper | No | BSD-3-Clause; no direct DLL loading |
 | `file_selector` | Flutter-maintained native file picker for Windows and Linux | Plugin | BSD-3-Clause; no custom platform dialog code |
 | `flutter_secure_storage_linux` | Linux Secret Service plugin for the database key | Linux plugin | BSD-3-Clause; runtime requires libsecret and a desktop keyring |

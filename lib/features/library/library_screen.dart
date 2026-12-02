@@ -11,6 +11,8 @@ import '../../domain/channel_schedule.dart';
 import '../../domain/library_source.dart';
 import '../../domain/playlist_source.dart';
 import '../player/player_pane.dart';
+import 'connect_controller.dart';
+import 'connect_dialog.dart';
 import 'library_controller.dart';
 import 'library_state.dart';
 import 'source_transfer_dialog.dart';
@@ -36,11 +38,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(libraryControllerProvider);
+    final connectState = ref.watch(connectControllerProvider);
     final controller = ref.read(libraryControllerProvider.notifier);
     final actions = _LibraryActions(
       context: context,
       controller: controller,
-      enabled: !state.isImporting,
+      enabled: !state.isImporting && !connectState.isBusy,
+      onOpenConnect: () => unawaited(
+        _showConnectDialog(context, onStopPlayback: _playerController.stop),
+      ),
       onReset: () => _confirmAndReset(controller),
     );
 
@@ -80,6 +86,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               else
                 _DesktopLibrary(
                   state: state,
+                  connectState: connectState,
                   controller: controller,
                   actions: actions,
                   searchFocus: _searchFocus,
@@ -173,28 +180,28 @@ class _Onboarding extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Center(child: _BrandMark(size: 48)),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             Text(
               'Your channels. Nothing else.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.displaySmall,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             const Text(
               'A lightweight desktop player from Klipa. Add a playlist '
               'you are authorized to use; Klipa does not provide content.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: KlipaColors.foregroundDim, height: 1.5),
+              style: TextStyle(color: KlipaColors.foregroundDim, height: 1.45),
             ),
             if (recoveryRequired) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Center(
                 child: OutlinedButton.icon(
                   key: const Key('recover-reset-app-data'),
@@ -204,7 +211,7 @@ class _Onboarding extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
             _OnboardingOptionCard(
               key: const Key('add-xtream-login'),
               icon: Icons.person_rounded,
@@ -213,7 +220,7 @@ class _Onboarding extends StatelessWidget {
               subtitle: 'Xtream · username & password',
               onTap: actions.useXtreamLogin,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _OnboardingOptionCard(
               key: const Key('add-playlist-url'),
               icon: Icons.link_rounded,
@@ -245,7 +252,7 @@ class _Onboarding extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _OnboardingOptionCard(
               key: const Key('open-local-playlist'),
               icon: Icons.description_rounded,
@@ -253,7 +260,7 @@ class _Onboarding extends StatelessWidget {
               subtitle: 'Open a local .m3u or .m3u8 file',
               onTap: actions.openLocalPlaylist,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _OnboardingOptionCard(
               key: const Key('receive-from-phone'),
               icon: Icons.phonelink_rounded,
@@ -261,7 +268,15 @@ class _Onboarding extends StatelessWidget {
               subtitle: 'Transfer a source with a one-time code',
               onTap: actions.receiveFromPhone,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
+            _OnboardingOptionCard(
+              key: const Key('open-klipa-connect-onboarding'),
+              icon: Icons.sync_rounded,
+              title: 'Klipa Connect',
+              subtitle: 'Sync encrypted library across devices',
+              onTap: actions.openConnect,
+            ),
+            const SizedBox(height: 16),
             const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -464,6 +479,7 @@ class _DesktopLoadingSkeleton extends StatelessWidget {
 class _DesktopLibrary extends StatelessWidget {
   const _DesktopLibrary({
     required this.state,
+    required this.connectState,
     required this.controller,
     required this.actions,
     required this.searchFocus,
@@ -476,6 +492,7 @@ class _DesktopLibrary extends StatelessWidget {
   });
 
   final LibraryState state;
+  final ConnectUiState connectState;
   final LibraryController controller;
   final _LibraryActions actions;
   final FocusNode searchFocus;
@@ -496,6 +513,7 @@ class _DesktopLibrary extends StatelessWidget {
           if (!fullscreen) ...[
             _SourceRail(
               state: state,
+              connectState: connectState,
               controller: controller,
               actions: actions,
               expanded: expandedSources,
@@ -539,6 +557,7 @@ class _DesktopLibrary extends StatelessWidget {
 class _SourceRail extends StatelessWidget {
   const _SourceRail({
     required this.state,
+    required this.connectState,
     required this.controller,
     required this.actions,
     required this.expanded,
@@ -548,6 +567,7 @@ class _SourceRail extends StatelessWidget {
   });
 
   final LibraryState state;
+  final ConnectUiState connectState;
   final LibraryController controller;
   final _LibraryActions actions;
   final bool expanded;
@@ -606,7 +626,15 @@ class _SourceRail extends StatelessWidget {
       Expanded(child: _sourceList()),
       const Divider(height: 1),
       Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+        child: _ConnectRailRow(
+          key: const Key('open-klipa-connect-expanded'),
+          connectState: connectState,
+          onTap: actions.openConnect,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
@@ -686,6 +714,16 @@ class _SourceRail extends StatelessWidget {
         onPressed: actions.receiveFromPhone,
       ),
       _RailButton(
+        key: const Key('open-klipa-connect-compact'),
+        tooltip: connectState.isConnected
+            ? 'Klipa Connect (v${connectState.lastSyncedVersion})'
+            : 'Klipa Connect',
+        icon: connectState.isConnected
+            ? Icons.cloud_done_rounded
+            : Icons.sync_rounded,
+        onPressed: actions.openConnect,
+      ),
+      _RailButton(
         tooltip: 'Reset app data',
         icon: Icons.delete_outline_rounded,
         onPressed: actions.resetAppData,
@@ -740,6 +778,7 @@ class _LibraryActions {
     required BuildContext context,
     required LibraryController controller,
     required bool enabled,
+    required VoidCallback onOpenConnect,
     required VoidCallback onReset,
   }) : openLocalPlaylist = enabled
            ? (() => unawaited(_showLocalPlaylistWarning(context, controller)))
@@ -756,6 +795,7 @@ class _LibraryActions {
        receiveFromPhone = enabled
            ? (() => unawaited(_showSourceTransferDialog(context, controller)))
            : null,
+       openConnect = enabled ? onOpenConnect : null,
        resetAppData = enabled ? onReset : null;
 
   final VoidCallback? openLocalPlaylist;
@@ -763,6 +803,7 @@ class _LibraryActions {
   final VoidCallback? pastePlaylistUrl;
   final VoidCallback? useXtreamLogin;
   final VoidCallback? receiveFromPhone;
+  final VoidCallback? openConnect;
   final VoidCallback? resetAppData;
 }
 
@@ -870,6 +911,86 @@ class _SourceListTile extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Compact rail row for Klipa Connect encrypted household sync.
+class _ConnectRailRow extends StatelessWidget {
+  const _ConnectRailRow({
+    super.key,
+    required this.connectState,
+    required this.onTap,
+  });
+
+  final ConnectUiState connectState;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final connected = connectState.isConnected;
+    return Tooltip(
+      message: connected
+          ? 'Klipa Connect · Version ${connectState.lastSyncedVersion}'
+          : 'Sync encrypted library with Klipa Connect',
+      child: Material(
+        color: connected ? KlipaColors.inkSurface : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(7),
+          side: BorderSide(
+            color: connected ? KlipaColors.border : Colors.transparent,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(7),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: Row(
+              children: [
+                Icon(
+                  connected ? Icons.cloud_done_rounded : Icons.sync_rounded,
+                  size: 16,
+                  color: connected
+                      ? KlipaColors.foreground
+                      : KlipaColors.foregroundDim,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Klipa Connect',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: connected
+                          ? KlipaColors.foreground
+                          : KlipaColors.foregroundMuted,
+                      fontSize: 12,
+                      fontWeight: connected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (connected)
+                  Text(
+                    'v${connectState.lastSyncedVersion}',
+                    style: const TextStyle(
+                      color: KlipaColors.foregroundDim,
+                      fontSize: 10.5,
+                    ),
+                  )
+                else
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 15,
+                    color: KlipaColors.foregroundDim,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A quiet footer row that opens a klipa.tv page in the browser.
@@ -1762,6 +1883,15 @@ Future<void> _showUrlDialog(
     guideUrl: request.guideUrl,
   );
 }
+
+Future<void> _showConnectDialog(
+  BuildContext context, {
+  required Future<void> Function() onStopPlayback,
+}) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (context) => ConnectDialog(onStopPlayback: onStopPlayback),
+);
 
 Future<void> _showSourceTransferDialog(
   BuildContext context,

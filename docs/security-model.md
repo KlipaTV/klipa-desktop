@@ -21,16 +21,38 @@ playback architecture and is disclosed before every source import.
 | Playback | At most one native player; teardown precedes replacement; stale events are rejected; first-media readiness is bounded and retryable; a native error fails playback only if the picture has not moved on after two seconds; a channel that stopped after it played is reopened from the same user-added address at most five times with a capped backoff (about half a minute in all); protocol allowlist is TCP, TLS, HTTP, HTTPS and crypto; libmpv config/scripts, URL extractors, unsafe playlists, cookies, and external-file autoload are disabled; TLS verification is forced; network operations use a 30-second timeout; no local file protocol; native errors are replaced with a generic user message; libmpv may resolve HLS/DASH references and redirects outside the Dart destination validator |
 | Remote artwork | Disabled. The alpha renders local initials, so an imported logo cannot trigger a nested request |
 | Diagnostics | Common credentials, secret fields and complete URL paths/query/fragment data are redacted; no telemetry or remote logging |
-| Local storage | Desktop imports, favorites, bounded navigation, provider guide IDs, optional M3U guide URLs, and programme snapshots are saved in SQLite3MultipleCiphers; UI state receives source summaries and stable identities without locations or credentials; restored navigation is validated and never autoplays; refresh reads secrets transiently and publishes only after an atomic replacement succeeds; schema v4 preserves stable favorites and the last valid EPG snapshot; confirmed delete cascades all source data; a random 256-bit key is sealed with Windows DPAPI or Linux Secret Service; there is no plaintext fallback; tests scan the database, live WAL and SHM for seeded secrets and cover wrong/missing keys plus reset primitives |
+| Local storage | Desktop imports, favorites, bounded navigation, provider guide IDs, optional M3U guide URLs, and programme snapshots are saved in SQLite3MultipleCiphers; UI state receives source summaries and stable identities without locations or credentials; restored navigation is validated and never autoplays; refresh reads secrets transiently and publishes only after an atomic replacement succeeds; schema v5 preserves stable favorites, the last valid EPG snapshot, and atomic Klipa Connect sync metadata; confirmed delete cascades all source data; a random 256-bit key is sealed with Windows DPAPI or Linux Secret Service; there is no plaintext fallback; tests scan the database, live WAL and SHM for seeded secrets and cover wrong/missing keys plus reset primitives |
 | Secrets in source | No provider fixture, host, account, token, certificate bypass or signing credential is committed |
 
-The app contacts klipa.tv only when the user generates a source transfer code.
-It requires a token-bound code, polls over HTTPS with redirects disabled,
-and closes the connection after receipt or cancellation. The relay deletes the
-source on claim or no later than 60 seconds after sending. The review shows the
-source type and host. It requires confirmation before a provider request and
-keeps private network access off by default. M3U sources requiring custom
-request headers are unsupported in the desktop transfer.
+The app contacts klipa.tv only on explicit user action:
+
+- **One-time source transfer:** contacts klipa.tv only after the user generates
+  a transfer code. It requires a token-bound code, polls over HTTPS with
+  redirects disabled, and closes the connection after receipt or cancellation.
+  The relay deletes the source on claim or no later than 60 seconds after
+  sending. The review shows the source type and host, requires confirmation
+  before a provider request, and keeps private network access off by default.
+  M3U sources requiring custom request headers are unsupported in desktop
+  transfer.
+- **Klipa Connect household sync:** strictly manual and user-triggered (Create,
+  Join, Sync now, or Delete from server); never runs at startup or in the
+  background. Derives separate household ID, Bearer authentication token, and
+  AES-256-GCM snapshot key locally via HKDF-SHA256 from a 256-bit recovery key
+  that never leaves the device. Snapshots use `KLC1` authenticated envelopes
+  bound to `(householdId, version)` AAD, disable redirects, enforce a 16 MiB
+  plaintext limit before encryption and during streaming decompression plus a
+  2 MiB ciphertext limit, verify monotonic versions against rollback, treat
+  only strict JSON `not_found` responses as server deletion, and keep
+  `allowsPrivateNetwork` off by default for newly synced sources (preserving
+  existing LAN opt-in only when the locally approved source and channel
+  origins remain unchanged). Synced `localFile` sources store a non-path
+  sentinel rather than a remote filesystem or UNC path. The household key,
+  sync cursor, and version-bound encrypted 3-way merge base commit atomically
+  in one transaction inside the encrypted SQLite database (keyed by Windows
+  DPAPI or Linux Secret Service). Copying the recovery code via the Copy
+  button attempts to clear the system clipboard after 60 seconds if unchanged
+  while the app remains open; OS clipboard history and external clipboard
+  managers are outside the app's control.
 
 Provider network traffic goes directly to the user-configured source. The app
 has no analytics, heartbeat, remote configuration, guide proxy, or background

@@ -91,10 +91,11 @@ class StoredChannelSecret {
 class EncryptedLibraryDatabase {
   EncryptedLibraryDatabase._(this._database);
 
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
   static const int maxSources = 20;
   static const int maxChannelsPerSource = 100000;
   static const int maxProgrammesPerSource = 500000;
+  static const int maxConnectBaseBytes = 2 * 1024 * 1024;
 
   final Database _database;
 
@@ -105,6 +106,9 @@ class EncryptedLibraryDatabase {
     }
   }
 
+  static const int _maxOpenBusyAttempts = 20;
+  static const int _sqliteBusyResultCode = 5;
+
   static EncryptedLibraryDatabase open({
     required String path,
     required Uint8List key,
@@ -113,34 +117,63 @@ class EncryptedLibraryDatabase {
       throw ArgumentError.value(key.length, 'key', 'Expected a 256-bit key.');
     }
 
-    final database = sqlite3.open(path);
+    final hexKey = key
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
     try {
-      final hexKey = key
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-          .join();
-      database.execute("PRAGMA key = '$hexKey'");
-      final cipher = database.select('PRAGMA cipher');
-      if (cipher.isEmpty) {
-        throw const LibraryDatabaseException(
-          'The loaded SQLite library does not support encryption.',
-        );
-      }
+      for (var attempt = 1; attempt <= _maxOpenBusyAttempts; attempt++) {
+        Database? database;
+        try {
+          database = sqlite3.open(path);
+          database.execute("PRAGMA key = '$hexKey'");
+          final cipher = database.select('PRAGMA cipher');
+          if (cipher.isEmpty) {
+            throw const LibraryDatabaseException(
+              'The loaded SQLite library does not support encryption.',
+            );
+          }
 
-      database
-        ..execute('PRAGMA foreign_keys = ON')
-        ..execute('PRAGMA trusted_schema = OFF')
-        ..execute('PRAGMA secure_delete = ON')
-        ..execute('PRAGMA synchronous = FULL')
-        ..execute('PRAGMA busy_timeout = 5000')
-        ..execute('PRAGMA journal_mode = WAL');
-      _migrate(database);
-      database.select('SELECT count(*) FROM app_metadata');
-      return EncryptedLibraryDatabase._(database);
-    } on LibraryDatabaseException {
-      database.close();
-      rethrow;
-    } on Object {
-      database.close();
+          // Configure busy_timeout before any PRAGMA or query that inspects
+          // the database header so concurrent startup opens wait cleanly.
+          database
+            ..execute('PRAGMA busy_timeout = 5000')
+            ..execute('PRAGMA foreign_keys = ON')
+            ..execute('PRAGMA trusted_schema = OFF')
+            ..execute('PRAGMA secure_delete = ON')
+            ..execute('PRAGMA synchronous = FULL');
+          final journalMode = database
+              .select('PRAGMA journal_mode')
+              .single
+              .values
+              .single
+              ?.toString()
+              .toLowerCase();
+          if (journalMode != 'wal') {
+            database.execute('PRAGMA journal_mode = WAL');
+          }
+          _migrate(database);
+          database.select('SELECT count(*) FROM app_metadata');
+          return EncryptedLibraryDatabase._(database);
+        } on LibraryDatabaseException {
+          database?.close();
+          rethrow;
+        } on SqliteException catch (error) {
+          database?.close();
+          if (error.resultCode == _sqliteBusyResultCode &&
+              attempt < _maxOpenBusyAttempts) {
+            sleep(Duration(milliseconds: 10 * attempt));
+            continue;
+          }
+          throw const LibraryDatabaseException(
+            'The encrypted library could not be opened. Reset may be required.',
+          );
+        } on Object {
+          database?.close();
+          throw const LibraryDatabaseException(
+            'The encrypted library could not be opened. Reset may be required.',
+          );
+        }
+      }
       throw const LibraryDatabaseException(
         'The encrypted library could not be opened. Reset may be required.',
       );
@@ -150,55 +183,50 @@ class EncryptedLibraryDatabase {
   }
 
   static void _migrate(Database database) {
-    database
-      ..execute('''
-        CREATE TABLE IF NOT EXISTS app_metadata (
-          key TEXT PRIMARY KEY NOT NULL,
-          value TEXT NOT NULL
-        ) WITHOUT ROWID
-      ''')
-      ..execute('''
-        INSERT OR IGNORE INTO app_metadata (key, value)
-        VALUES ('schema_version', '1')
-      ''');
+    final fastVersion = _tryReadSchemaVersion(database);
+    if (fastVersion == schemaVersion) return;
 
-    final versionValue = database
-        .select("SELECT value FROM app_metadata WHERE key = 'schema_version'")
-        .single['value'];
-    final version = int.tryParse(versionValue as String);
-    if (version == null || version < 1) {
-      throw const LibraryMigrationException(
-        'The encrypted library schema metadata is invalid.',
-      );
-    }
-    if (version > schemaVersion) {
-      throw const LibraryMigrationException(
-        'This library was created by a newer version of Klipa Player.',
-      );
-    }
-
-    var current = version;
-    while (current < schemaVersion) {
-      final next = current + 1;
+    while (true) {
       database.execute('BEGIN IMMEDIATE');
       try {
+        database
+          ..execute('''
+            CREATE TABLE IF NOT EXISTS app_metadata (
+              key TEXT PRIMARY KEY NOT NULL,
+              value TEXT NOT NULL
+            ) WITHOUT ROWID
+          ''')
+          ..execute('''
+            INSERT OR IGNORE INTO app_metadata (key, value)
+            VALUES ('schema_version', '1')
+          ''');
+        // Re-read schema_version inside the write lock so two concurrent
+        // startup opens cannot apply the same migration twice.
+        final lockedVersion = _readRequiredSchemaVersion(database);
+        if (lockedVersion == schemaVersion) {
+          database.execute('ROLLBACK');
+          return;
+        }
+        final next = lockedVersion + 1;
         database.execute(
           '''
           INSERT INTO app_metadata (key, value) VALUES ('migration_status', ?)
           ON CONFLICT(key) DO UPDATE SET value = excluded.value
           ''',
-          ['in_progress:$current:$next'],
+          ['in_progress:$lockedVersion:$next'],
         );
-        switch (current) {
+        switch (lockedVersion) {
           case 1:
             _migrateV1ToV2(database);
           case 2:
             _migrateV2ToV3(database);
           case 3:
             _migrateV3ToV4(database);
+          case 4:
+            _migrateV4ToV5(database);
           default:
             throw LibraryMigrationException(
-              'No migration exists from schema version $current.',
+              'No migration exists from schema version $lockedVersion.',
             );
         }
         database
@@ -211,12 +239,51 @@ class EncryptedLibraryDatabase {
             "WHERE key = 'migration_status'",
           )
           ..execute('COMMIT');
-        current = next;
+        if (next == schemaVersion) return;
       } on Object {
-        database.execute('ROLLBACK');
+        try {
+          database.execute('ROLLBACK');
+        } on Object {
+          // Ignore rollback errors if the transaction is already inactive.
+        }
         rethrow;
       }
     }
+  }
+
+  static int? _tryReadSchemaVersion(Database database) {
+    try {
+      final row = database
+          .select("SELECT value FROM app_metadata WHERE key = 'schema_version'")
+          .firstOrNull;
+      if (row == null) return null;
+      return _validateSchemaVersion(row['value']);
+    } on SqliteException catch (error) {
+      if (error.resultCode == _sqliteBusyResultCode) rethrow;
+      return null;
+    }
+  }
+
+  static int _readRequiredSchemaVersion(Database database) {
+    final raw = database
+        .select("SELECT value FROM app_metadata WHERE key = 'schema_version'")
+        .single['value'];
+    return _validateSchemaVersion(raw);
+  }
+
+  static int _validateSchemaVersion(Object? raw) {
+    final version = raw is String ? int.tryParse(raw) : null;
+    if (version == null || version < 1) {
+      throw const LibraryMigrationException(
+        'The encrypted library schema metadata is invalid.',
+      );
+    }
+    if (version > schemaVersion) {
+      throw const LibraryMigrationException(
+        'This library was created by a newer version of Klipa Player.',
+      );
+    }
+    return version;
   }
 
   static void _migrateV1ToV2(Database database) {
@@ -330,24 +397,49 @@ class EncryptedLibraryDatabase {
     );
   }
 
-  int get currentSchemaVersion => int.parse(
-    _database
-            .select(
-              "SELECT value FROM app_metadata WHERE key = 'schema_version'",
-            )
-            .single['value']
-        as String,
-  );
+  static void _migrateV4ToV5(Database database) {
+    database.execute('''
+      CREATE TABLE IF NOT EXISTS connect_base (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        version INTEGER NOT NULL CHECK (version > 0),
+        envelope BLOB NOT NULL
+      ) WITHOUT ROWID
+    ''');
+  }
 
-  String get migrationStatus =>
-      _database
-              .select(
-                "SELECT value FROM app_metadata "
-                "WHERE key = 'migration_status'",
-              )
-              .firstOrNull?['value']
-          as String? ??
-      'clean';
+  int get currentSchemaVersion {
+    try {
+      return int.parse(
+        _database
+                .select(
+                  "SELECT value FROM app_metadata WHERE key = 'schema_version'",
+                )
+                .single['value']
+            as String,
+      );
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
+
+  String get migrationStatus {
+    try {
+      return _database
+                  .select(
+                    "SELECT value FROM app_metadata "
+                    "WHERE key = 'migration_status'",
+                  )
+                  .firstOrNull?['value']
+              as String? ??
+          'clean';
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
 
   void replaceSourceSnapshot({
     required PlaylistSource source,
@@ -356,8 +448,10 @@ class EncryptedLibraryDatabase {
     String? password,
     String? guideLocation,
   }) {
-    _database.execute('BEGIN IMMEDIATE');
+    var inTransaction = false;
     try {
+      _database.execute('BEGIN IMMEDIATE');
+      inTransaction = true;
       final sourceExists = _database.select(
         'SELECT 1 FROM playlist_sources WHERE id = ?',
         [source.id],
@@ -482,69 +576,97 @@ class EncryptedLibraryDatabase {
         )
         ..execute('DELETE FROM refresh_channel_ids')
         ..execute('COMMIT');
+      inTransaction = false;
+    } on SqliteException {
+      if (inTransaction) _safeRollback();
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be updated.',
+      );
     } on Object {
-      _database.execute('ROLLBACK');
+      if (inTransaction) _safeRollback();
       rethrow;
     }
   }
 
-  List<LibrarySourceSummary> loadSourceSummaries() => _database
-      .select('''
-        SELECT id, name, kind, allows_private_network, imported_at, refreshed_at
-        FROM playlist_sources
-        ORDER BY name COLLATE NOCASE, id
-      ''')
-      .map(
-        (row) => LibrarySourceSummary(
-          id: row['id'] as String,
-          name: row['name'] as String,
-          kind: PlaylistSourceKind.values.byName(row['kind'] as String),
-          allowsPrivateNetwork: row['allows_private_network'] == 1,
-          importedAt: DateTime.parse(row['imported_at'] as String),
-          refreshedAt: DateTime.parse(row['refreshed_at'] as String),
-          secretReference: 'source:${row['id']}',
-        ),
-      )
-      .toList(growable: false);
-
-  List<LibraryChannelSummary> loadChannelSummaries({String? sourceId}) {
-    final where = sourceId == null ? '' : 'WHERE c.source_id = ?';
-    return _database
-        .select('''
-          SELECT c.source_id, c.id, c.name, c.group_name,
-            CASE WHEN f.channel_id IS NULL THEN 0 ELSE 1 END AS is_favorite
-          FROM channels c
-          LEFT JOIN favorites f
-            ON f.source_id = c.source_id AND f.channel_id = c.id
-          $where
-          ORDER BY c.name COLLATE NOCASE, c.id
-          ''', sourceId == null ? const [] : [sourceId])
-        .map(
-          (row) => LibraryChannelSummary(
-            id: row['id'] as String,
-            sourceId: row['source_id'] as String,
-            name: row['name'] as String,
-            group: row['group_name'] as String?,
-            secretReference: 'channel:${row['source_id']}:${row['id']}',
-            isFavorite: row['is_favorite'] == 1,
-          ),
-        )
-        .toList(growable: false);
+  List<LibrarySourceSummary> loadSourceSummaries() {
+    try {
+      return _database
+          .select('''
+            SELECT id, name, kind, allows_private_network, imported_at, refreshed_at
+            FROM playlist_sources
+            ORDER BY name COLLATE NOCASE, id
+          ''')
+          .map(
+            (row) => LibrarySourceSummary(
+              id: row['id'] as String,
+              name: row['name'] as String,
+              kind: PlaylistSourceKind.values.byName(row['kind'] as String),
+              allowsPrivateNetwork: row['allows_private_network'] == 1,
+              importedAt: DateTime.parse(row['imported_at'] as String),
+              refreshedAt: DateTime.parse(row['refreshed_at'] as String),
+              secretReference: 'source:${row['id']}',
+            ),
+          )
+          .toList(growable: false);
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
   }
 
-  List<Channel> loadChannels() => _database
-      .select('''
-        SELECT c.source_id, c.id, c.name, c.group_name, c.guide_id,
-          s.allows_private_network, x.stream_uri, x.logo_uri,
-          x.http_headers_json
-        FROM channels c
-        INNER JOIN playlist_sources s ON s.id = c.source_id
-        INNER JOIN channel_secrets x
-          ON x.source_id = c.source_id AND x.channel_id = c.id
-        ORDER BY c.name COLLATE NOCASE, c.id
-      ''')
-      .map(_channelFromRow)
-      .toList(growable: false);
+  List<LibraryChannelSummary> loadChannelSummaries({String? sourceId}) {
+    try {
+      final where = sourceId == null ? '' : 'WHERE c.source_id = ?';
+      return _database
+          .select('''
+            SELECT c.source_id, c.id, c.name, c.group_name,
+              CASE WHEN f.channel_id IS NULL THEN 0 ELSE 1 END AS is_favorite
+            FROM channels c
+            LEFT JOIN favorites f
+              ON f.source_id = c.source_id AND f.channel_id = c.id
+            $where
+            ORDER BY c.name COLLATE NOCASE, c.id
+            ''', sourceId == null ? const [] : [sourceId])
+          .map(
+            (row) => LibraryChannelSummary(
+              id: row['id'] as String,
+              sourceId: row['source_id'] as String,
+              name: row['name'] as String,
+              group: row['group_name'] as String?,
+              secretReference: 'channel:${row['source_id']}:${row['id']}',
+              isFavorite: row['is_favorite'] == 1,
+            ),
+          )
+          .toList(growable: false);
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
+
+  List<Channel> loadChannels() {
+    try {
+      return _database
+          .select('''
+            SELECT c.source_id, c.id, c.name, c.group_name, c.guide_id,
+              s.allows_private_network, x.stream_uri, x.logo_uri,
+              x.http_headers_json
+            FROM channels c
+            INNER JOIN playlist_sources s ON s.id = c.source_id
+            INNER JOIN channel_secrets x
+              ON x.source_id = c.source_id AND x.channel_id = c.id
+            ORDER BY c.name COLLATE NOCASE, c.id
+          ''')
+          .map(_channelFromRow)
+          .toList(growable: false);
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
 
   void replaceProgrammeSnapshot({
     required String sourceId,
@@ -560,8 +682,10 @@ class EncryptedLibraryDatabase {
       );
     }
 
-    _database.execute('BEGIN IMMEDIATE');
+    var inTransaction = false;
     try {
+      _database.execute('BEGIN IMMEDIATE');
+      inTransaction = true;
       final sourceExists = _database.select(
         'SELECT 1 FROM playlist_sources WHERE id = ?',
         [sourceId],
@@ -623,8 +747,14 @@ class EncryptedLibraryDatabase {
           ],
         )
         ..execute('COMMIT');
+      inTransaction = false;
+    } on SqliteException {
+      if (inTransaction) _safeRollback();
+      throw const LibraryDatabaseException(
+        'The encrypted guide could not be updated.',
+      );
     } on Object {
-      _database.execute('ROLLBACK');
+      if (inTransaction) _safeRollback();
       rethrow;
     }
   }
@@ -632,53 +762,59 @@ class EncryptedLibraryDatabase {
   Map<ChannelIdentity, ChannelSchedule> loadNowNext({
     required DateTime nowUtc,
   }) {
-    final now = nowUtc.toUtc().toIso8601String();
-    final schedules = <ChannelIdentity, ChannelSchedule>{};
-    for (final row in _database.select(
-      '''
-      WITH candidates AS (
-        SELECT
-          c.source_id,
-          c.id AS channel_id,
-          p.guide_id,
-          p.start_utc,
-          p.end_utc,
-          p.title,
-          p.description,
-          CASE WHEN p.start_utc <= ? AND p.end_utc > ? THEN 0 ELSE 1 END
-            AS schedule_slot
-        FROM channels c
-        INNER JOIN epg_snapshots e
-          ON e.source_id = c.source_id AND e.expires_at > ?
-        INNER JOIN programmes p
-          ON p.source_id = c.source_id AND p.guide_id = c.guide_id
-        WHERE c.guide_id IS NOT NULL AND p.end_utc > ?
-      ), ranked AS (
-        SELECT *, ROW_NUMBER() OVER (
-          PARTITION BY source_id, channel_id, schedule_slot
-          ORDER BY start_utc, end_utc, title
-        ) AS schedule_rank
-        FROM candidates
-      )
-      SELECT source_id, channel_id, guide_id, start_utc, end_utc,
-        title, description, schedule_slot
-      FROM ranked
-      WHERE schedule_rank = 1
-      ORDER BY source_id, channel_id, schedule_slot
-      ''',
-      [now, now, now, now],
-    )) {
-      final identity = (
-        sourceId: row['source_id'] as String,
-        channelId: row['channel_id'] as String,
+    try {
+      final now = nowUtc.toUtc().toIso8601String();
+      final schedules = <ChannelIdentity, ChannelSchedule>{};
+      for (final row in _database.select(
+        '''
+        WITH candidates AS (
+          SELECT
+            c.source_id,
+            c.id AS channel_id,
+            p.guide_id,
+            p.start_utc,
+            p.end_utc,
+            p.title,
+            p.description,
+            CASE WHEN p.start_utc <= ? AND p.end_utc > ? THEN 0 ELSE 1 END
+              AS schedule_slot
+          FROM channels c
+          INNER JOIN epg_snapshots e
+            ON e.source_id = c.source_id AND e.expires_at > ?
+          INNER JOIN programmes p
+            ON p.source_id = c.source_id AND p.guide_id = c.guide_id
+          WHERE c.guide_id IS NOT NULL AND p.end_utc > ?
+        ), ranked AS (
+          SELECT *, ROW_NUMBER() OVER (
+            PARTITION BY source_id, channel_id, schedule_slot
+            ORDER BY start_utc, end_utc, title
+          ) AS schedule_rank
+          FROM candidates
+        )
+        SELECT source_id, channel_id, guide_id, start_utc, end_utc,
+          title, description, schedule_slot
+        FROM ranked
+        WHERE schedule_rank = 1
+        ORDER BY source_id, channel_id, schedule_slot
+        ''',
+        [now, now, now, now],
+      )) {
+        final identity = (
+          sourceId: row['source_id'] as String,
+          channelId: row['channel_id'] as String,
+        );
+        final programme = _programmeFromRow(row);
+        final existing = schedules[identity] ?? const ChannelSchedule();
+        schedules[identity] = row['schedule_slot'] == 0
+            ? ChannelSchedule(current: programme, next: existing.next)
+            : ChannelSchedule(current: existing.current, next: programme);
+      }
+      return Map.unmodifiable(schedules);
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted guide could not be read.',
       );
-      final programme = _programmeFromRow(row);
-      final existing = schedules[identity] ?? const ChannelSchedule();
-      schedules[identity] = row['schedule_slot'] == 0
-          ? ChannelSchedule(current: programme, next: existing.next)
-          : ChannelSchedule(current: existing.current, next: programme);
     }
-    return Map.unmodifiable(schedules);
   }
 
   static void _validateProgramme(
@@ -714,17 +850,25 @@ class EncryptedLibraryDatabase {
     description: row['description'] as String?,
   );
 
-  Set<ChannelIdentity> loadFavoriteChannels() => {
-    for (final row in _database.select('''
-      SELECT source_id, channel_id
-      FROM favorites
-      ORDER BY source_id, channel_id
-    '''))
-      (
-        sourceId: row['source_id'] as String,
-        channelId: row['channel_id'] as String,
-      ),
-  };
+  Set<ChannelIdentity> loadFavoriteChannels() {
+    try {
+      return {
+        for (final row in _database.select('''
+          SELECT source_id, channel_id
+          FROM favorites
+          ORDER BY source_id, channel_id
+        '''))
+          (
+            sourceId: row['source_id'] as String,
+            channelId: row['channel_id'] as String,
+          ),
+      };
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
 
   Channel _channelFromRow(Row row) {
     final streamUri = Uri.parse(row['stream_uri'] as String);
@@ -750,48 +894,496 @@ class EncryptedLibraryDatabase {
   }
 
   StoredSourceSecret? readSourceSecret(String sourceId) {
-    final row = _database
-        .select(
+    try {
+      final row = _database
+          .select(
+            '''
+            SELECT location, username, password, guide_location
+            FROM source_secrets WHERE source_id = ?
+            ''',
+            [sourceId],
+          )
+          .firstOrNull;
+      if (row == null) return null;
+      return StoredSourceSecret(
+        location: row['location'] as String,
+        username: row['username'] as String?,
+        password: row['password'] as String?,
+        guideLocation: row['guide_location'] as String?,
+      );
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
+
+  Map<String, StoredSourceSecret> loadAllSourceSecrets() {
+    try {
+      return {
+        for (final row in _database.select('''
+          SELECT source_id, location, username, password, guide_location
+          FROM source_secrets
+        '''))
+          row['source_id'] as String: StoredSourceSecret(
+            location: row['location'] as String,
+            username: row['username'] as String?,
+            password: row['password'] as String?,
+            guideLocation: row['guide_location'] as String?,
+          ),
+      };
+    } on Object {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
+
+  ({int version, Uint8List envelope})? readConnectBase() {
+    try {
+      final row = _database
+          .select('SELECT version, envelope FROM connect_base WHERE id = 1')
+          .firstOrNull;
+      if (row == null) return null;
+      final version = row['version'];
+      final envelope = row['envelope'];
+      if (version is! int ||
+          version <= 0 ||
+          envelope is! Uint8List ||
+          envelope.isEmpty ||
+          envelope.length > maxConnectBaseBytes) {
+        return null;
+      }
+      return (version: version, envelope: Uint8List.fromList(envelope));
+    } on Object {
+      throw const LibraryDatabaseException(
+        'The encrypted sync state could not be read.',
+      );
+    }
+  }
+
+  void writeConnectMetadata({
+    required String stateKey,
+    required String stateValue,
+    int? baseVersion,
+    Uint8List? baseEnvelope,
+    String? deleteSettingKey,
+  }) {
+    if (baseEnvelope != null &&
+        (baseVersion == null ||
+            baseVersion <= 0 ||
+            baseEnvelope.isEmpty ||
+            baseEnvelope.length > maxConnectBaseBytes)) {
+      throw const LibraryDatabaseException(
+        'The sync base snapshot exceeds the local storage limit.',
+      );
+    }
+    var inTransaction = false;
+    try {
+      _database.execute('BEGIN IMMEDIATE');
+      inTransaction = true;
+      _writeAppSettingUnwrapped(key: stateKey, value: stateValue);
+      if (deleteSettingKey != null) {
+        _database.execute('DELETE FROM app_settings WHERE key = ?', [
+          deleteSettingKey,
+        ]);
+      }
+      if (baseEnvelope != null && baseVersion != null) {
+        _database.execute(
           '''
-          SELECT location, username, password, guide_location
-          FROM source_secrets WHERE source_id = ?
+          INSERT INTO connect_base (id, version, envelope) VALUES (1, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            version = excluded.version,
+            envelope = excluded.envelope
           ''',
-          [sourceId],
-        )
-        .firstOrNull;
-    if (row == null) return null;
-    return StoredSourceSecret(
-      location: row['location'] as String,
-      username: row['username'] as String?,
-      password: row['password'] as String?,
-      guideLocation: row['guide_location'] as String?,
-    );
+          [baseVersion, baseEnvelope],
+        );
+      }
+      _database.execute('COMMIT');
+      inTransaction = false;
+    } on LibraryDatabaseException {
+      if (inTransaction) _safeRollback();
+      rethrow;
+    } on Object {
+      if (inTransaction) _safeRollback();
+      throw const LibraryDatabaseException(
+        'The encrypted sync state could not be saved.',
+      );
+    }
+  }
+
+  void clearConnectMetadata(List<String> settingKeys) {
+    var inTransaction = false;
+    try {
+      _database.execute('BEGIN IMMEDIATE');
+      inTransaction = true;
+      for (final key in settingKeys) {
+        _database.execute('DELETE FROM app_settings WHERE key = ?', [key]);
+      }
+      _database
+        ..execute('DELETE FROM connect_base')
+        ..execute('COMMIT');
+      inTransaction = false;
+    } on Object {
+      if (inTransaction) _safeRollback();
+      throw const LibraryDatabaseException(
+        'The encrypted sync state could not be cleared.',
+      );
+    }
+  }
+
+  void applyConnectSnapshot({
+    List<
+      ({
+        PlaylistSource source,
+        List<Channel> channels,
+        Set<String> favoriteChannelIds,
+        String? username,
+        String? password,
+        String? guideLocation,
+      })
+    >?
+    sources,
+    required bool preserveExistingPrivateAccess,
+    String? connectStateKey,
+    String? connectStateValue,
+    int? connectBaseVersion,
+    Uint8List? connectBaseEnvelope,
+    String? deleteSettingKey,
+  }) {
+    if (sources != null && sources.length > maxSources) {
+      throw const LibraryDatabaseException(
+        'The library supports up to 20 sources.',
+      );
+    }
+    if (connectBaseEnvelope != null &&
+        (connectBaseVersion == null ||
+            connectBaseVersion <= 0 ||
+            connectBaseEnvelope.isEmpty ||
+            connectBaseEnvelope.length > maxConnectBaseBytes)) {
+      throw const LibraryDatabaseException(
+        'The sync base snapshot exceeds the local storage limit.',
+      );
+    }
+
+    var inTransaction = false;
+    try {
+      _database.execute('BEGIN IMMEDIATE');
+      inTransaction = true;
+      if (sources != null) {
+        final approvedPrivateSources = preserveExistingPrivateAccess
+            ? _loadApprovedPrivateDestinations()
+            : const <String, _ApprovedPrivateDestination>{};
+
+        _database
+          ..execute('''
+            CREATE TEMP TABLE IF NOT EXISTS connect_source_ids (
+              source_id TEXT PRIMARY KEY NOT NULL
+            ) WITHOUT ROWID
+          ''')
+          ..execute('DELETE FROM connect_source_ids')
+          ..execute('''
+            CREATE TEMP TABLE IF NOT EXISTS refresh_channel_ids (
+              channel_id TEXT PRIMARY KEY NOT NULL
+            ) WITHOUT ROWID
+          ''')
+          ..execute('''
+            CREATE TEMP TABLE IF NOT EXISTS connect_favorite_ids (
+              channel_id TEXT PRIMARY KEY NOT NULL
+            ) WITHOUT ROWID
+          ''');
+
+        final stageSource = _database.prepare(
+          'INSERT INTO connect_source_ids (source_id) VALUES (?) '
+          'ON CONFLICT(source_id) DO NOTHING',
+        );
+        try {
+          for (final entry in sources) {
+            stageSource.execute([entry.source.id]);
+          }
+        } finally {
+          stageSource.close();
+        }
+
+        _database.execute('''
+          DELETE FROM playlist_sources
+          WHERE id NOT IN (SELECT source_id FROM connect_source_ids)
+        ''');
+
+        final nowIso = DateTime.now().toUtc().toIso8601String();
+        final stageChannel = _database.prepare(
+          'INSERT INTO refresh_channel_ids (channel_id) VALUES (?) '
+          'ON CONFLICT(channel_id) DO NOTHING',
+        );
+        final stageFavorite = _database.prepare(
+          'INSERT INTO connect_favorite_ids (channel_id) VALUES (?) '
+          'ON CONFLICT(channel_id) DO NOTHING',
+        );
+        final upsertChannel = _database.prepare('''
+          INSERT INTO channels (source_id, id, name, group_name, guide_id)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(source_id, id) DO UPDATE SET
+            name = excluded.name,
+            group_name = excluded.group_name,
+            guide_id = excluded.guide_id
+        ''');
+        final upsertSecret = _database.prepare('''
+          INSERT INTO channel_secrets (
+            source_id, channel_id, stream_uri, logo_uri, http_headers_json
+          ) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(source_id, channel_id) DO UPDATE SET
+            stream_uri = excluded.stream_uri,
+            logo_uri = excluded.logo_uri,
+            http_headers_json = excluded.http_headers_json
+        ''');
+        final insertFavorite = _database.prepare('''
+          INSERT OR IGNORE INTO favorites (source_id, channel_id, created_at)
+          VALUES (?, ?, ?)
+        ''');
+
+        try {
+          for (final entry in sources) {
+            final source = entry.source;
+            final approved = approvedPrivateSources[source.id];
+            final allowsPrivate =
+                approved != null &&
+                approved.matches(
+                  kind: source.kind.name,
+                  location: source.location,
+                  guideLocation: entry.guideLocation,
+                  channels: entry.channels,
+                );
+            _database
+              ..execute(
+                '''
+                INSERT INTO playlist_sources (
+                  id, name, kind, allows_private_network, imported_at, refreshed_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                  name = excluded.name,
+                  kind = excluded.kind,
+                  allows_private_network = excluded.allows_private_network,
+                  refreshed_at = excluded.refreshed_at
+                ''',
+                [
+                  source.id,
+                  source.name,
+                  source.kind.name,
+                  allowsPrivate ? 1 : 0,
+                  source.importedAt.toUtc().toIso8601String(),
+                  nowIso,
+                ],
+              )
+              ..execute(
+                '''
+                INSERT INTO source_secrets (
+                  source_id, location, username, password, guide_location
+                ) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(source_id) DO UPDATE SET
+                  location = excluded.location,
+                  username = excluded.username,
+                  password = excluded.password,
+                  guide_location = excluded.guide_location
+                ''',
+                [
+                  source.id,
+                  source.location,
+                  entry.username,
+                  entry.password,
+                  entry.guideLocation,
+                ],
+              )
+              ..execute('DELETE FROM refresh_channel_ids')
+              ..execute('DELETE FROM connect_favorite_ids');
+
+            final validIds = <String>{};
+            var count = 0;
+            for (final channel in entry.channels) {
+              count++;
+              if (count > maxChannelsPerSource) {
+                throw const LibraryDatabaseException(
+                  'The channel snapshot exceeds the 100,000 entry limit.',
+                );
+              }
+              if (channel.sourceId != source.id) {
+                throw const LibraryDatabaseException(
+                  'The channel snapshot contains an invalid source reference.',
+                );
+              }
+              validIds.add(channel.id);
+              stageChannel.execute([channel.id]);
+              upsertChannel.execute([
+                source.id,
+                channel.id,
+                channel.name,
+                channel.group,
+                channel.guideId,
+              ]);
+              upsertSecret.execute([
+                source.id,
+                channel.id,
+                channel.streamUri.toString(),
+                channel.logoUri?.toString(),
+                jsonEncode(channel.httpHeaders),
+              ]);
+            }
+
+            _database.execute(
+              '''
+              DELETE FROM channels
+              WHERE source_id = ?
+                AND id NOT IN (SELECT channel_id FROM refresh_channel_ids)
+              ''',
+              [source.id],
+            );
+
+            for (final favoriteId in entry.favoriteChannelIds) {
+              if (!validIds.contains(favoriteId)) continue;
+              stageFavorite.execute([favoriteId]);
+              insertFavorite.execute([source.id, favoriteId, nowIso]);
+            }
+
+            _database.execute(
+              '''
+              DELETE FROM favorites
+              WHERE source_id = ?
+                AND channel_id NOT IN (SELECT channel_id FROM connect_favorite_ids)
+              ''',
+              [source.id],
+            );
+          }
+        } finally {
+          stageChannel.close();
+          stageFavorite.close();
+          upsertChannel.close();
+          upsertSecret.close();
+          insertFavorite.close();
+        }
+
+        _database
+          ..execute('DELETE FROM connect_source_ids')
+          ..execute('DELETE FROM refresh_channel_ids')
+          ..execute('DELETE FROM connect_favorite_ids');
+      }
+
+      if (connectStateKey != null && connectStateValue != null) {
+        _writeAppSettingUnwrapped(
+          key: connectStateKey,
+          value: connectStateValue,
+        );
+      }
+      if (deleteSettingKey != null) {
+        _database.execute('DELETE FROM app_settings WHERE key = ?', [
+          deleteSettingKey,
+        ]);
+      }
+      if (connectBaseEnvelope != null && connectBaseVersion != null) {
+        _database.execute(
+          '''
+          INSERT INTO connect_base (id, version, envelope) VALUES (1, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            version = excluded.version,
+            envelope = excluded.envelope
+          ''',
+          [connectBaseVersion, connectBaseEnvelope],
+        );
+      }
+
+      _database.execute('COMMIT');
+      inTransaction = false;
+    } on LibraryDatabaseException {
+      if (inTransaction) _safeRollback();
+      rethrow;
+    } on Object {
+      if (inTransaction) _safeRollback();
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be updated.',
+      );
+    }
+  }
+
+  Map<String, _ApprovedPrivateDestination> _loadApprovedPrivateDestinations() {
+    final originsBySource = <String, Set<String>>{};
+    for (final row in _database.select('''
+      SELECT cs.source_id, cs.stream_uri, cs.logo_uri
+      FROM channel_secrets cs
+      INNER JOIN playlist_sources ps ON ps.id = cs.source_id
+      WHERE ps.allows_private_network = 1
+    ''')) {
+      final sourceId = row['source_id'] as String;
+      final origins = originsBySource.putIfAbsent(sourceId, () => <String>{});
+      final streamOrigin = _originKey(
+        Uri.tryParse(row['stream_uri'] as String),
+      );
+      if (streamOrigin != null) origins.add(streamOrigin);
+      final logoRaw = row['logo_uri'] as String?;
+      if (logoRaw != null) {
+        final logoOrigin = _originKey(Uri.tryParse(logoRaw));
+        if (logoOrigin != null) origins.add(logoOrigin);
+      }
+    }
+
+    final approved = <String, _ApprovedPrivateDestination>{};
+    for (final row in _database.select('''
+      SELECT ps.id, ps.kind, ss.location, ss.guide_location
+      FROM playlist_sources ps
+      INNER JOIN source_secrets ss ON ss.source_id = ps.id
+      WHERE ps.allows_private_network = 1
+    ''')) {
+      final id = row['id'] as String;
+      approved[id] = _ApprovedPrivateDestination(
+        kind: row['kind'] as String,
+        location: row['location'] as String,
+        guideLocation: row['guide_location'] as String?,
+        approvedChannelOrigins: originsBySource[id] ?? const <String>{},
+      );
+    }
+    return approved;
+  }
+
+  void _safeRollback() {
+    try {
+      _database.execute('ROLLBACK');
+    } on Object {
+      // Ignore rollback errors if the transaction is already inactive.
+    }
+  }
+
+  static String? _originKey(Uri? uri) {
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+    return '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}:${uri.port}';
   }
 
   StoredChannelSecret? readChannelSecret({
     required String sourceId,
     required String channelId,
   }) {
-    final row = _database
-        .select(
-          '''
-          SELECT stream_uri, logo_uri, http_headers_json
-          FROM channel_secrets WHERE source_id = ? AND channel_id = ?
-          ''',
-          [sourceId, channelId],
-        )
-        .firstOrNull;
-    if (row == null) return null;
-    return StoredChannelSecret(
-      streamUri: Uri.parse(row['stream_uri'] as String),
-      logoUri: switch (row['logo_uri']) {
-        final String value => Uri.parse(value),
-        _ => null,
-      },
-      httpHeaders: Map.unmodifiable(
-        _decodeHeaders(row['http_headers_json'] as String),
-      ),
-    );
+    try {
+      final row = _database
+          .select(
+            '''
+            SELECT stream_uri, logo_uri, http_headers_json
+            FROM channel_secrets WHERE source_id = ? AND channel_id = ?
+            ''',
+            [sourceId, channelId],
+          )
+          .firstOrNull;
+      if (row == null) return null;
+      return StoredChannelSecret(
+        streamUri: Uri.parse(row['stream_uri'] as String),
+        logoUri: switch (row['logo_uri']) {
+          final String value => Uri.parse(value),
+          _ => null,
+        },
+        httpHeaders: Map.unmodifiable(
+          _decodeHeaders(row['http_headers_json'] as String),
+        ),
+      );
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
   }
 
   static Map<String, String> _decodeHeaders(String json) {
@@ -824,29 +1416,54 @@ class EncryptedLibraryDatabase {
     required String channelId,
     required bool favorite,
   }) {
-    if (favorite) {
-      _database.execute(
-        '''
-        INSERT OR IGNORE INTO favorites (source_id, channel_id, created_at)
-        VALUES (?, ?, ?)
-        ''',
-        [sourceId, channelId, DateTime.now().toUtc().toIso8601String()],
-      );
-    } else {
-      _database.execute(
-        'DELETE FROM favorites WHERE source_id = ? AND channel_id = ?',
-        [sourceId, channelId],
+    try {
+      if (favorite) {
+        _database.execute(
+          '''
+          INSERT OR IGNORE INTO favorites (source_id, channel_id, created_at)
+          VALUES (?, ?, ?)
+          ''',
+          [sourceId, channelId, DateTime.now().toUtc().toIso8601String()],
+        );
+      } else {
+        _database.execute(
+          'DELETE FROM favorites WHERE source_id = ? AND channel_id = ?',
+          [sourceId, channelId],
+        );
+      }
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be updated.',
       );
     }
   }
 
-  String? readAppSetting(String key) =>
-      _database.select('SELECT value FROM app_settings WHERE key = ?', [
+  String? readAppSetting(String key) {
+    try {
+      return _database.select('SELECT value FROM app_settings WHERE key = ?', [
             key,
           ]).firstOrNull?['value']
           as String?;
+    } on Object {
+      throw const LibraryDatabaseException(
+        'The application setting could not be read.',
+      );
+    }
+  }
 
   void writeAppSetting({required String key, required String value}) {
+    try {
+      _writeAppSettingUnwrapped(key: key, value: value);
+    } on LibraryDatabaseException {
+      rethrow;
+    } on Object {
+      throw const LibraryDatabaseException(
+        'The application setting could not be saved.',
+      );
+    }
+  }
+
+  void _writeAppSettingUnwrapped({required String key, required String value}) {
     if (key.isEmpty || key.length > 120 || value.length > 4096) {
       throw const LibraryDatabaseException(
         'The application setting could not be saved.',
@@ -861,6 +1478,16 @@ class EncryptedLibraryDatabase {
     );
   }
 
+  void deleteAppSetting(String key) {
+    try {
+      _database.execute('DELETE FROM app_settings WHERE key = ?', [key]);
+    } on Object {
+      throw const LibraryDatabaseException(
+        'The application setting could not be cleared.',
+      );
+    }
+  }
+
   void renameSource({required String sourceId, required String name}) {
     final normalized = name.trim();
     if (normalized.isEmpty ||
@@ -869,34 +1496,105 @@ class EncryptedLibraryDatabase {
         normalized.contains('\n')) {
       throw const LibraryDatabaseException('Enter a valid source name.');
     }
-    _database.execute('UPDATE playlist_sources SET name = ? WHERE id = ?', [
-      normalized,
-      sourceId,
-    ]);
+    try {
+      _database.execute('UPDATE playlist_sources SET name = ? WHERE id = ?', [
+        normalized,
+        sourceId,
+      ]);
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be updated.',
+      );
+    }
     if (_database.updatedRows == 0) {
       throw const LibraryDatabaseException('The source no longer exists.');
     }
   }
 
   void deleteSource(String sourceId) {
-    _database.execute('DELETE FROM playlist_sources WHERE id = ?', [sourceId]);
+    try {
+      _database.execute('DELETE FROM playlist_sources WHERE id = ?', [
+        sourceId,
+      ]);
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be updated.',
+      );
+    }
   }
 
   void writeProbeForTest(String value) {
-    _database.execute(
-      '''
-      INSERT INTO app_metadata (key, value) VALUES ('test_probe', ?)
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value
-      ''',
-      [value],
-    );
+    try {
+      _database.execute(
+        '''
+        INSERT INTO app_metadata (key, value) VALUES ('test_probe', ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        ''',
+        [value],
+      );
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be updated.',
+      );
+    }
   }
 
-  String? readProbeForTest() =>
-      _database
+  String? readProbeForTest() {
+    try {
+      return _database
               .select("SELECT value FROM app_metadata WHERE key = 'test_probe'")
               .firstOrNull?['value']
           as String?;
+    } on SqliteException {
+      throw const LibraryDatabaseException(
+        'The encrypted library could not be read.',
+      );
+    }
+  }
 
   void close() => _database.close();
+}
+
+final class _ApprovedPrivateDestination {
+  const _ApprovedPrivateDestination({
+    required this.kind,
+    required this.location,
+    required this.guideLocation,
+    required this.approvedChannelOrigins,
+  });
+
+  final String kind;
+  final String location;
+  final String? guideLocation;
+  final Set<String> approvedChannelOrigins;
+
+  bool matches({
+    required String kind,
+    required String location,
+    required String? guideLocation,
+    required List<Channel> channels,
+  }) {
+    if (this.kind != kind ||
+        this.location != location ||
+        this.guideLocation != guideLocation) {
+      return false;
+    }
+    for (final channel in channels) {
+      final streamOrigin = EncryptedLibraryDatabase._originKey(
+        channel.streamUri,
+      );
+      if (streamOrigin == null ||
+          !approvedChannelOrigins.contains(streamOrigin)) {
+        return false;
+      }
+      if (channel.logoUri case final logo?) {
+        final logoOrigin = EncryptedLibraryDatabase._originKey(logo);
+        if (logoOrigin == null ||
+            !approvedChannelOrigins.contains(logoOrigin)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
 }

@@ -36,6 +36,7 @@ final libraryControllerProvider =
 
 class LibraryController extends Notifier<LibraryState> {
   var _disposed = false;
+  var _connectInProgress = false;
   final _favoriteWrites = <ChannelIdentity>{};
   Future<void> _navigationWrites = Future.value();
   Future<void> _favoriteWriteChain = Future.value();
@@ -114,13 +115,17 @@ class LibraryController extends Notifier<LibraryState> {
   }
 
   void filterGroup(String? value) {
-    if (state.isResetting) return;
+    if (state.isResetting || state.recoveryRequired || _connectInProgress) {
+      return;
+    }
     state = state.copyWith(selectedGroup: value, clearGroup: value == null);
     _queueNavigationSave();
   }
 
   void filterSource(String? sourceId) {
-    if (state.isResetting) return;
+    if (state.isResetting || state.recoveryRequired || _connectInProgress) {
+      return;
+    }
     final sourceChannels = sourceId == null
         ? state.channels
         : state.channels
@@ -145,7 +150,13 @@ class LibraryController extends Notifier<LibraryState> {
     final identity = (sourceId: channel.sourceId, channelId: channel.id);
     if (!_favoriteWrites.add(identity)) return;
     try {
-      if (state.isLoading || state.isImporting || state.isResetting) return;
+      if (state.isLoading ||
+          state.isImporting ||
+          state.isResetting ||
+          state.recoveryRequired ||
+          _connectInProgress) {
+        return;
+      }
       final favorite = !state.favoriteChannels.contains(identity);
       // Serialize the store writes so a burst of toggles across many channels
       // does not spawn one isolate (and one key derivation) per channel at once.
@@ -178,7 +189,9 @@ class LibraryController extends Notifier<LibraryState> {
   }
 
   void select(Channel channel) {
-    if (state.isResetting) return;
+    if (state.isResetting || state.recoveryRequired || _connectInProgress) {
+      return;
+    }
     state = state.copyWith(
       selectedChannel: channel,
       lastChannelIdentity: (sourceId: channel.sourceId, channelId: channel.id),
@@ -191,7 +204,12 @@ class LibraryController extends Notifier<LibraryState> {
   /// wrapping at either end, so a viewer can change channel from the player.
   void selectAdjacent(int offset) {
     final channels = state.visibleChannels;
-    if (channels.isEmpty || state.isResetting) return;
+    if (channels.isEmpty ||
+        state.isResetting ||
+        state.recoveryRequired ||
+        _connectInProgress) {
+      return;
+    }
     final current = state.selectedChannel;
     final index = current == null
         ? -1
@@ -226,7 +244,7 @@ class LibraryController extends Notifier<LibraryState> {
   }
 
   Future<void> refreshSource(String sourceId) async {
-    if (_operationInProgress) return;
+    if (_operationInProgress || state.recoveryRequired) return;
     _startOperation('Refreshing channels…');
     try {
       await _navigationWrites;
@@ -234,10 +252,14 @@ class LibraryController extends Notifier<LibraryState> {
       if (access == null) {
         throw const LibraryDatabaseException('The source no longer exists.');
       }
+      final existingChannels = state.channels
+          .where((channel) => channel.sourceId == sourceId)
+          .toList(growable: false);
       final result = await _importer.refresh(
         access.source,
         username: access.username,
         password: access.password,
+        existingChannels: existingChannels,
       );
       await _store.replaceSourceSnapshot(
         source: result.source,
@@ -265,7 +287,7 @@ class LibraryController extends Notifier<LibraryState> {
       state = state.copyWith(error: 'Enter a valid source name.');
       return;
     }
-    if (_operationInProgress) return;
+    if (_operationInProgress || state.recoveryRequired) return;
     _startOperation('Renaming source…');
     try {
       await _navigationWrites;
@@ -290,7 +312,7 @@ class LibraryController extends Notifier<LibraryState> {
   }
 
   Future<void> deleteSource(String sourceId) async {
-    if (_operationInProgress) return;
+    if (_operationInProgress || state.recoveryRequired) return;
     _startOperation('Deleting source…');
     try {
       await _navigationWrites;
@@ -346,7 +368,184 @@ class LibraryController extends Notifier<LibraryState> {
       state.isLoading ||
       state.isImporting ||
       state.isResetting ||
+      _connectInProgress ||
       _favoriteWrites.isNotEmpty;
+
+  /// Serializes Klipa Connect operations against local imports, refreshes,
+  /// deletions, resets, and pending favorite/navigation writes.
+  ///
+  /// The supplied `onLibraryApplied` hook reloads the encrypted library and
+  /// stops affected playback (including revoked LAN streams) immediately after
+  /// any SQLite commit, before any subsequent network upload begins.
+  Future<T> runExclusiveForConnect<T>(
+    Future<T> Function(Future<void> Function() onLibraryApplied) action, {
+    required bool reloadOnFinish,
+    Future<void> Function()? onStopPlayback,
+  }) async {
+    if (state.recoveryRequired) {
+      throw const LibraryDatabaseException(
+        'Restart or reset app data before syncing.',
+      );
+    }
+    if (_operationInProgress) {
+      throw StateError('Another library operation is in progress.');
+    }
+    _connectInProgress = true;
+    var shouldQueueNavSave = false;
+    var reloadedDuringAction = false;
+
+    Future<void> handleLibraryApplied() async {
+      if (!reloadOnFinish || _disposed) return;
+      try {
+        await _reloadAfterConnect(onStopPlayback: onStopPlayback);
+        shouldQueueNavSave = true;
+        reloadedDuringAction = true;
+      } on Object {
+        await _enterReloadRecoveryState(onStopPlayback: onStopPlayback);
+        rethrow;
+      }
+    }
+
+    try {
+      await _favoriteWriteChain;
+      await _navigationWrites;
+      final T result;
+      try {
+        result = await action(handleLibraryApplied);
+      } on Object {
+        if (reloadOnFinish && !_disposed && !state.recoveryRequired) {
+          try {
+            await _reloadAfterConnect(onStopPlayback: onStopPlayback);
+            shouldQueueNavSave = true;
+          } on Object {
+            await _enterReloadRecoveryState(onStopPlayback: onStopPlayback);
+          }
+        }
+        rethrow;
+      }
+      if (reloadOnFinish && !_disposed && !reloadedDuringAction) {
+        try {
+          await _reloadAfterConnect(onStopPlayback: onStopPlayback);
+          shouldQueueNavSave = true;
+        } on Object {
+          await _enterReloadRecoveryState(onStopPlayback: onStopPlayback);
+          rethrow;
+        }
+      }
+      return result;
+    } finally {
+      _connectInProgress = false;
+      if (shouldQueueNavSave && !_disposed && !state.recoveryRequired) {
+        _queueNavigationSave();
+      }
+    }
+  }
+
+  Future<void> _reloadAfterConnect({
+    Future<void> Function()? onStopPlayback,
+  }) async {
+    final snapshot = await _store.load();
+    if (_disposed) return;
+    final channels = snapshot.channels.toList()
+      ..sort((left, right) => left.name.compareTo(right.name));
+    final sources = snapshot.sources.toList()..sort(_compareSources);
+
+    final previousSelected = state.selectedChannel;
+    Channel? refreshedSelected;
+    if (previousSelected != null) {
+      for (final candidate in channels) {
+        if (candidate.sourceId == previousSelected.sourceId &&
+            candidate.id == previousSelected.id) {
+          refreshedSelected = candidate;
+          break;
+        }
+      }
+    }
+    final streamChanged =
+        previousSelected != null &&
+        (refreshedSelected == null ||
+            refreshedSelected.streamUri != previousSelected.streamUri ||
+            refreshedSelected.allowsPrivateNetwork !=
+                previousSelected.allowsPrivateNetwork ||
+            !_headersEqual(
+              refreshedSelected.httpHeaders,
+              previousSelected.httpHeaders,
+            ));
+    if (streamChanged && onStopPlayback != null) {
+      await onStopPlayback();
+      if (_disposed) return;
+    }
+
+    final selectedSourceId =
+        state.selectedSourceId != null &&
+            sources.any((source) => source.id == state.selectedSourceId)
+        ? state.selectedSourceId
+        : null;
+    final relevantChannels = selectedSourceId == null
+        ? channels
+        : channels
+              .where((channel) => channel.sourceId == selectedSourceId)
+              .toList(growable: false);
+    final selectedGroup =
+        state.selectedGroup != null &&
+            relevantChannels.any(
+              (channel) => channel.group == state.selectedGroup,
+            )
+        ? state.selectedGroup
+        : null;
+    final lastIdentity = state.lastChannelIdentity;
+    final keepLast =
+        lastIdentity != null &&
+        channels.any(
+          (channel) =>
+              channel.sourceId == lastIdentity.sourceId &&
+              channel.id == lastIdentity.channelId,
+        );
+
+    state = state.copyWith(
+      sources: List.unmodifiable(sources),
+      channels: List.unmodifiable(channels),
+      favoriteChannels: Set.unmodifiable(snapshot.favoriteChannels),
+      schedules: Map.unmodifiable(snapshot.schedules),
+      groups: LibraryState.deriveGroups(channels),
+      selectedChannel: streamChanged ? null : refreshedSelected,
+      clearSelection: streamChanged,
+      selectedSourceId: selectedSourceId,
+      clearSource: selectedSourceId == null,
+      selectedGroup: selectedGroup,
+      clearGroup: selectedGroup == null,
+      lastChannelIdentity: keepLast ? lastIdentity : null,
+      clearLastChannel: !keepLast,
+      recoveryRequired: false,
+    );
+  }
+
+  Future<void> _enterReloadRecoveryState({
+    Future<void> Function()? onStopPlayback,
+  }) async {
+    if (onStopPlayback != null) {
+      try {
+        await onStopPlayback();
+      } on Object {
+        // Ensure recovery state is still entered if stopping playback throws.
+      }
+    }
+    if (_disposed) return;
+    state = LibraryState(
+      recoveryRequired: true,
+      error:
+          'The encrypted library could not be reloaded. Restart or reset app '
+          'data before making further changes.',
+    );
+  }
+
+  static bool _headersEqual(Map<String, String> a, Map<String, String> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
 
   void _startOperation(String operationMessage) {
     state = state.copyWith(
@@ -368,10 +567,10 @@ class LibraryController extends Notifier<LibraryState> {
 
   Future<void> resetLibrary() async {
     if (_operationInProgress) return;
+    final wasRecoveryRequired = state.recoveryRequired;
     state = state.copyWith(
       clearSelection: true,
       isResetting: true,
-      recoveryRequired: false,
       clearError: true,
       clearMessage: true,
     );
@@ -384,6 +583,7 @@ class LibraryController extends Notifier<LibraryState> {
       if (_disposed) return;
       state = state.copyWith(
         isResetting: false,
+        recoveryRequired: wasRecoveryRequired,
         error: const SensitiveDataRedactor().text(error.toString()),
       );
     }
@@ -396,6 +596,13 @@ class LibraryController extends Notifier<LibraryState> {
     String? password,
     String? guideLocation,
   }) async {
+    if (state.recoveryRequired) {
+      state = state.copyWith(
+        error: 'Restart or reset app data before importing sources.',
+        clearMessage: true,
+      );
+      return;
+    }
     if (_operationInProgress) {
       state = state.copyWith(
         error: 'Another operation is in progress.',
@@ -603,7 +810,7 @@ class LibraryController extends Notifier<LibraryState> {
   }
 
   void _queueNavigationSave() {
-    if (state.isResetting) return;
+    if (state.isResetting || state.recoveryRequired) return;
     final store = _store;
     final navigation = LibraryNavigation(
       selectedSourceId: state.selectedSourceId,

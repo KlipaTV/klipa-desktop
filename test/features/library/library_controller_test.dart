@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:klipa_player_windows/data/encrypted_library_database.dart';
 import 'package:klipa_player_windows/data/library_store.dart';
 import 'package:klipa_player_windows/data/local_epg_service.dart';
 import 'package:klipa_player_windows/data/playlist_import_service.dart';
@@ -766,6 +767,166 @@ void main() {
       (sourceId: 'source-1', channelId: 'working'),
     ]);
   });
+
+  test(
+    'Connect reload stops playback and clears selection when LAN permission is revoked',
+    () async {
+      final lanChannel = Channel(
+        id: 'lan-1',
+        name: 'LAN News',
+        streamUri: Uri.parse('http://192.168.1.50/live.ts'),
+        sourceId: 'source-1',
+        allowsPrivateNetwork: true,
+        group: 'News',
+      );
+      final revokedChannel = Channel(
+        id: 'lan-1',
+        name: 'LAN News',
+        streamUri: Uri.parse('http://192.168.1.50/live.ts'),
+        sourceId: 'source-1',
+        allowsPrivateNetwork: false,
+        group: 'News',
+      );
+      final store = _FakeLibraryStore(
+        initial: LibrarySnapshot(
+          sources: [_librarySource()],
+          channels: [lanChannel],
+        ),
+      );
+      final container = _container(store: store);
+      addTearDown(container.dispose);
+      await _waitForLoad(container);
+
+      final controller = container.read(libraryControllerProvider.notifier);
+      controller.select(lanChannel);
+      expect(
+        container.read(libraryControllerProvider).selectedChannel?.id,
+        'lan-1',
+      );
+
+      var stopCalls = 0;
+      final uploadGate = Completer<void>();
+      var stoppedBeforeUpload = false;
+      final syncFuture = controller.runExclusiveForConnect(
+        (onLibraryApplied) async {
+          store.nextLoad = LibrarySnapshot(
+            sources: [_librarySource()],
+            channels: [revokedChannel],
+          );
+          await onLibraryApplied();
+          // Playback must already be stopped before any outgoing PUT begins.
+          stoppedBeforeUpload =
+              stopCalls == 1 &&
+              container.read(libraryControllerProvider).selectedChannel == null;
+          await uploadGate.future;
+        },
+        reloadOnFinish: true,
+        onStopPlayback: () async {
+          stopCalls++;
+        },
+      );
+      await _waitUntil(() => stoppedBeforeUpload);
+      expect(stopCalls, 1);
+      expect(container.read(libraryControllerProvider).selectedChannel, isNull);
+      uploadGate.complete();
+      await syncFuture;
+
+      expect(stopCalls, 1);
+      final state = container.read(libraryControllerProvider);
+      expect(state.selectedChannel, isNull);
+      expect(state.channels.single.allowsPrivateNetwork, isFalse);
+    },
+  );
+
+  test(
+    'failed post-sync reload after a failed Connect action enters recoveryRequired, clears stale channels, and blocks further mutations until reset',
+    () async {
+      final channel = _channel('one');
+      final store = _FakeLibraryStore(
+        initial: LibrarySnapshot(
+          sources: [_librarySource()],
+          channels: [channel],
+        ),
+      );
+      final container = _container(
+        store: store,
+        importer: _FakePlaylistImportService(
+          result: PlaylistImportResult(
+            source: _source(),
+            channels: [_channel('new')],
+            warnings: const [],
+          ),
+        ),
+      );
+      addTearDown(container.dispose);
+      await _waitForLoad(container);
+
+      final controller = container.read(libraryControllerProvider.notifier);
+      controller.select(channel);
+
+      var stopCalls = 0;
+      await expectLater(
+        controller.runExclusiveForConnect(
+          (_) async {
+            store.nextLoadError = Exception('Encrypted database unreadable');
+            throw StateError('primary upload failed');
+          },
+          reloadOnFinish: true,
+          onStopPlayback: () async {
+            stopCalls++;
+          },
+        ),
+        throwsStateError,
+      );
+
+      expect(stopCalls, 1);
+      final state = container.read(libraryControllerProvider);
+      expect(state.recoveryRequired, isTrue);
+      expect(state.channels, isEmpty);
+      expect(state.selectedChannel, isNull);
+
+      // Imports and Connect sync must be refused while recoveryRequired is true.
+      await controller.importUrl(
+        'https://provider.invalid/list.m3u',
+        allowPrivateNetwork: false,
+      );
+      expect(store.saveCount, 0);
+      expect(
+        container.read(libraryControllerProvider).error,
+        contains('Restart or reset app data'),
+      );
+      await expectLater(
+        controller.runExclusiveForConnect((_) async {}, reloadOnFinish: true),
+        throwsA(isA<LibraryDatabaseException>()),
+      );
+
+      // A failed reset must keep recoveryRequired active and keep mutations blocked.
+      store.resetError = Exception('Reset failed on locked file');
+      await controller.resetLibrary();
+      expect(
+        container.read(libraryControllerProvider).recoveryRequired,
+        isTrue,
+      );
+      await controller.importUrl(
+        'https://provider.invalid/list.m3u',
+        allowPrivateNetwork: false,
+      );
+      expect(store.saveCount, 0);
+      await expectLater(
+        controller.runExclusiveForConnect((_) async {}, reloadOnFinish: true),
+        throwsA(isA<LibraryDatabaseException>()),
+      );
+
+      // A subsequent successful reset clears recoveryRequired.
+      store.resetError = null;
+      await controller.resetLibrary();
+      expect(store.resetCount, 1);
+      expect(
+        container.read(libraryControllerProvider).recoveryRequired,
+        isFalse,
+      );
+    },
+  );
 }
 
 ProviderContainer _container({
@@ -833,6 +994,8 @@ final class _FakeLibraryStore implements LibraryStore {
 
   final LibrarySnapshot initial;
   final Exception? loadError;
+  LibrarySnapshot? nextLoad;
+  Exception? nextLoadError;
   final Completer<void>? saveGate;
   final Exception? saveError;
   final SourceRefreshAccess? refreshAccess;
@@ -840,6 +1003,7 @@ final class _FakeLibraryStore implements LibraryStore {
   final Exception? favoriteError;
   final Exception? navigationError;
   final Completer<void>? resetGate;
+  Exception? resetError;
   bool resetStarted = false;
   bool saveStarted = false;
   PlaylistSource? savedSource;
@@ -856,8 +1020,9 @@ final class _FakeLibraryStore implements LibraryStore {
 
   @override
   Future<LibrarySnapshot> load() async {
+    if (nextLoadError case final error?) throw error;
     if (loadError case final error?) throw error;
-    return initial;
+    return nextLoad ?? initial;
   }
 
   @override
@@ -881,6 +1046,7 @@ final class _FakeLibraryStore implements LibraryStore {
   Future<void> reset() async {
     resetStarted = true;
     await resetGate?.future;
+    if (resetError case final error?) throw error;
     resetCount++;
   }
 
@@ -997,6 +1163,7 @@ final class _FakePlaylistImportService extends PlaylistImportService {
     PlaylistSource source, {
     String? username,
     String? password,
+    Iterable<Channel> existingChannels = const [],
   }) async {
     if (refreshError case final error?) throw error;
     return refreshResult!;
