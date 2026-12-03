@@ -4,6 +4,46 @@ Nothing in this checklist authorizes publishing. Apart from the Linux
 releases recorded below, every artifact remains local until the owner explicitly
 approves a release destination and audience.
 
+## Status update: 2026-12-03, v0.1.7
+
+Cut on 2026-12-03 with the owner's explicit approval, shipping Klipa Connect
+(beta) end-to-end encrypted household sync and QR pairing (`5757e04`).
+
+- Tag `v0.1.7` (annotated, unsigned) resolves to
+  `5757e0404d742214ccc869bf0af8b565526794a5`, the `main` HEAD it was cut from.
+  CI passed on that commit on `windows-latest` (run `47055037398`).
+- Linux: the GitHub release "Klipa Player 0.1.7 (Linux amd64)" is published and
+  is the latest. Assets: `klipa-player_0.1.7-1_amd64.deb` (10,119,722 bytes,
+  SHA-256 `b57bdb7a5c5c9f1da26f54a9b01821362026b1dee03cd412111bd466cde4900e`),
+  `SHA256SUMS.txt`, `sbom-source.cdx.json` (syft 1.57.2, 145 components) and
+  `THIRD_PARTY_NOTICES.md`. klipa.tv serves the same bytes at
+  `/downloads/desktop/klipa-player_0.1.7-1_amd64.deb`; older packages (`0.1.1`,
+  `0.1.2`, `0.1.3`, `0.1.5`, `0.1.6`) stay served and the site's
+  `SHA256SUMS.txt` lists all six. The site's `THIRD_PARTY_NOTICES.txt` was
+  updated to `1,456,034` bytes from the 0.1.7 bundle's `NOTICES.Z` (adds
+  `cryptography`, Apache-2.0).
+- Gates run: `dart format --output=none --set-exit-if-changed lib test tool`
+  (77 files, 0 changed), `flutter analyze --fatal-infos --fatal-warnings` (0
+  issues), `flutter test` on Linux (218 passed, 3 skipped as Windows-only),
+  Store listing check (11 locales pass), `flutter build linux --release`,
+  `tool/package_linux.sh` (`SOURCE_DATE_EPOCH` `1796281493`, two packagings of
+  one commit gave identical SHA-256), install, `dpkg --verify`, start (6 s,
+  zero TCP connections) and purge removal in throwaway Ubuntu 24.04 and
+  Debian 13 containers, and grype 0.121.1 over the source SBOM (0 findings).
+- Windows: the tag's `windows-release` run `47055043452` packaged
+  `KlipaPlayer-0.1.7.0-x64.msix` with the Partner Center identity (artifact
+  `windows-store-msix-0.1.7.0-47055043452`, ID `15693629042`, 57,374,527 bytes,
+  MSIX SHA-256
+  `85f059c5ac363670399676dc3f00d5bc70e5477574127442049619cdab82ab5f`). 217
+  tests passed (4 skipped), HTTPS TLS probe passed, and its test-signed copy
+  installed, started with zero TCP connections, left no package data after
+  removal, and passed WACK (overall PASS).
+- Not yet done: Partner Center submission of `KlipaPlayer-0.1.7.0-x64.msix`
+  with the 0.1.7 `packaging/windows/store/listing/*/release_notes.txt` text
+  (owner-only web upload).
+- Not run: the parser fuzz (no parser changed), the GPU media matrix, a Wayland
+  session, and an in-place MSIX upgrade from 0.1.4.
+
 ## Status update: 2026-11-27, v0.1.6
 
 Cut on 2026-11-27 with the owner's explicit approval ("Luz verde trabaja"),

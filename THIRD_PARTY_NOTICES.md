@@ -48,6 +48,7 @@ Licenses below were verified against pub.dev for the versions locked in
 | Package | License |
 |---|---|
 | `crypto` | BSD-3-Clause |
+| `cryptography` | Apache-2.0 |
 | `ffi` | BSD-3-Clause |
 | `file_selector` | BSD-3-Clause |
 | `flutter_riverpod` | MIT |
