@@ -1288,6 +1288,7 @@ run_docker_leg() {
   script="$(cat <<'CONTAINER'
 set -e
 export DEBIAN_FRONTEND=noninteractive
+rm -f /etc/dpkg/dpkg.cfg.d/excludes
 P=$(dpkg-deb -f /pkg.deb Package)
 apt-get update -qq
 echo "--- control ---"
@@ -1295,7 +1296,7 @@ dpkg-deb -f /pkg.deb Package Version Depends Source-Revision
 echo "--- resolve ---"
 apt-get -s -y install /pkg.deb 2>&1 | grep -E '^(Inst|E:)' | head -20
 echo "--- install ---"
-apt-get install -y -qq /pkg.deb
+apt-get install -y -qq --no-install-recommends -o DPkg::Options::="--force-unsafe-io" /pkg.deb
 dpkg -s "$P" | sed -n '1,6p'
 echo "--- layout ---"
 dpkg -L "$P"
@@ -1308,11 +1309,29 @@ else
   echo "verify-not-applicable (no md5sums in the control archive)"
 fi
 echo "--- launch ---"
-timeout 25 xvfb-run -a /opt/klipa-player/klipa_player >/tmp/launch.log 2>&1; echo "launch-rc=$?"
+apt-get install -y -qq --no-install-recommends -o DPkg::Options::="--force-unsafe-io" xvfb xauth iproute2 procps libgl1-mesa-dri libegl-mesa0
+xvfb-run -a -s "-screen 0 1280x720x24" /opt/klipa-player/klipa_player >/tmp/launch.log 2>&1 &
+xpid=$!
+sleep 6
+app_pid="$(pgrep -x klipa_player || true)"
+if [ -z "$app_pid" ]; then
+  echo "launch-failed: klipa_player exited within 6 s"
+  head -40 /tmp/launch.log || true
+  exit 1
+fi
+conns="$(ss -Htnp 2>/dev/null | grep -c "pid=${app_pid}," || true)"
+echo "launch-alive pid=$app_pid tcp-connections=$conns"
+if [ "$conns" != "0" ]; then
+  ss -Htnp || true
+  kill "$app_pid" "$xpid" 2>/dev/null || true
+  exit 1
+fi
+kill "$app_pid" "$xpid" 2>/dev/null || true
+wait "$xpid" 2>/dev/null || true
 head -20 /tmp/launch.log || true
 echo "--- uninstall ---"
-dpkg -r "$P"
-if [ -e /opt/klipa-player/klipa_player ]; then echo "leftover: /opt/klipa-player/klipa_player"; exit 1; fi
+dpkg --purge "$P"
+if [ -e /opt/klipa-player ]; then echo "leftover: /opt/klipa-player"; exit 1; fi
 echo "uninstall-clean"
 echo "CONTAINER-VERDICT: OK"
 CONTAINER
