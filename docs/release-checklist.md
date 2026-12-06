@@ -39,11 +39,13 @@ Cut on 2026-12-03 with the owner's explicit approval, shipping Klipa Connect
   installed, started with zero TCP connections, left no package data after
   removal, and passed WACK (overall PASS).
 - Partner Center submission (2026-12-06): Submission 2 submitted to Microsoft
-  Store certification ("Update in certification") for `9N20B60FQ5XP`. Uploaded
-  and validated `KlipaPlayer-0.1.7.0-x64.msix` (`0.1.7.0` x64, replacing
-  `0.1.4`; SHA-256 `85f059c5…2ab5f` verified at destination), with the expected
-  restricted-capability `runFullTrust` approval notice and all 11 locale "What's
-  new" notes from `packaging/windows/store/listing/*/release_notes.txt` saved.
+  Store certification for `9N20B60FQ5XP`, uploaded and validated
+  `KlipaPlayer-0.1.7.0-x64.msix` (`0.1.7.0` x64, replacing `0.1.4`; SHA-256
+  `85f059c5…2ab5f` verified at destination) with all 11 locale "What's new"
+  notes from `packaging/windows/store/listing/*/release_notes.txt`. Passed
+  Microsoft Store certification (including `runFullTrust`) the same day; owner
+  authorized manual release and **Publish now** was triggered on 2026-12-06
+  (`Update in publishing`, rolling out to Microsoft Store).
 - Not run: the parser fuzz (no parser changed), the GPU media matrix, a Wayland
   session, and an in-place MSIX upgrade from 0.1.4.
 
