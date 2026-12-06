@@ -46,6 +46,9 @@ Cut on 2026-12-03 with the owner's explicit approval, shipping Klipa Connect
   Microsoft Store certification (including `runFullTrust`) the same day; owner
   authorized manual release and **Publish now** was triggered on 2026-12-06
   (`Update in publishing`, rolling out to Microsoft Store).
+- Publication was verified in Partner Center on 2026-12-06. Submission 2
+  showed **In Microsoft Store** for version 0.1.7.0. The public listing also
+  responded successfully.
 - Not run: the parser fuzz (no parser changed), the GPU media matrix, a Wayland
   session, and an in-place MSIX upgrade from 0.1.4.
 
