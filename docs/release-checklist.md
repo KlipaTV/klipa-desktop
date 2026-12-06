@@ -38,9 +38,12 @@ Cut on 2026-12-03 with the owner's explicit approval, shipping Klipa Connect
   tests passed (4 skipped), HTTPS TLS probe passed, and its test-signed copy
   installed, started with zero TCP connections, left no package data after
   removal, and passed WACK (overall PASS).
-- Not yet done: Partner Center submission of `KlipaPlayer-0.1.7.0-x64.msix`
-  with the 0.1.7 `packaging/windows/store/listing/*/release_notes.txt` text
-  (owner-only web upload).
+- Partner Center submission (2026-12-06): Submission 2 submitted to Microsoft
+  Store certification ("Update in certification") for `9N20B60FQ5XP`. Uploaded
+  and validated `KlipaPlayer-0.1.7.0-x64.msix` (`0.1.7.0` x64, replacing
+  `0.1.4`; SHA-256 `85f059c5…2ab5f` verified at destination), with the expected
+  restricted-capability `runFullTrust` approval notice and all 11 locale "What's
+  new" notes from `packaging/windows/store/listing/*/release_notes.txt` saved.
 - Not run: the parser fuzz (no parser changed), the GPU media matrix, a Wayland
   session, and an in-place MSIX upgrade from 0.1.4.
 
