@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import 'connect_crypto.dart';
+import 'klipa_api.dart';
 
 enum ConnectHttpErrorKind {
   disabled,
@@ -90,7 +91,7 @@ abstract interface class ConnectTransport {
 /// Short-lived HTTPS transport to klipa.tv's `/sync/v1/snapshot` endpoint.
 class HttpConnectTransport implements ConnectTransport {
   HttpConnectTransport({@visibleForTesting Uri? endpoint})
-    : _endpoint = endpoint ?? Uri.https('klipa.tv', '/sync/v1/snapshot');
+    : _endpoint = endpoint ?? Uri.https(klipaApiHost, '/sync/v1/snapshot');
 
   static const int maxCiphertextBytes = 2 * 1024 * 1024;
   static const int _maxErrorBytes = 16 * 1024;

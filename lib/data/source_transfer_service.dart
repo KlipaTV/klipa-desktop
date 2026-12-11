@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/security/network_policy.dart';
+import 'klipa_api.dart';
 
 final sourceTransferServiceProvider =
     Provider<SourceTransferService Function()>(
@@ -39,7 +40,7 @@ class SourceTransferException implements Exception {
 /// A short-lived connection to Klipa's existing one-use playlist relay.
 class SourceTransferService {
   SourceTransferService({@visibleForTesting Uri? endpoint})
-    : _endpoint = endpoint ?? Uri.https('klipa.tv');
+    : _endpoint = endpoint ?? Uri.https(klipaApiHost);
 
   static const _maxBytes = 64 * 1024;
   static const _expired = SourceTransferException(
