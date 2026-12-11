@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/qr_matrix.dart';
 import 'connect_crypto.dart';
+import 'klipa_api.dart';
 
 enum ConnectPairErrorKind { rateLimited, capacity, network, unexpected }
 
@@ -294,7 +295,7 @@ abstract interface class ConnectPairRelay {
 /// any active long-poll immediately.
 final class HttpConnectPairRelay implements ConnectPairRelay {
   HttpConnectPairRelay({@visibleForTesting Uri? baseUri})
-    : _baseUri = baseUri ?? Uri.https('klipa.tv');
+    : _baseUri = baseUri ?? Uri.https(klipaApiHost);
 
   static const String requireClaimTokenHeader = 'X-Klipa-Require-Claim-Token';
   static const String claimTokenHeader = 'X-Klipa-Claim-Token';
