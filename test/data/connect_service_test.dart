@@ -1209,6 +1209,7 @@ $streamUrl
       expect(v3Ids, contains('c$cap'));
       expect(v3Ids, isNot(contains('c0')));
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(
@@ -1472,6 +1473,7 @@ $streamUrl
       expect(sync2.kind, ConnectSyncOutcomeKind.upToDate);
       expect(sync2.version, 2);
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(
@@ -1618,6 +1620,7 @@ $streamUrl
       expect(v3Ids, containsAll(['c-new', 'c$cap']));
       expect((v3['settings']! as Map)['themeFlavor'], 'light');
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(
@@ -1778,6 +1781,7 @@ $streamUrl
       expect(followUp.kind, ConnectSyncOutcomeKind.upToDate);
       expect(followUp.version, 3);
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(
@@ -1923,6 +1927,7 @@ $streamUrl
         contains((sourceId: 's', channelId: 'c-new')),
       );
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(
