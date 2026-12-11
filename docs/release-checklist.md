@@ -4,6 +4,55 @@ Nothing in this checklist authorizes publishing. Apart from the Linux
 releases recorded below, every artifact remains local until the owner explicitly
 approves a release destination and audience.
 
+## Status update: 2026-12-11, v0.1.8
+
+Cut on 2026-12-11 with the owner's approval ("en windows publica tu"). The
+app's Klipa Connect and source-transfer calls go to `api.klipa.tv` instead of
+`klipa.tv` (`be8821b`, `lib/data/klipa_api.dart`); pairing links and website
+links stay on `klipa.tv`.
+
+- Tag `v0.1.8` (annotated, unsigned) resolves to `7110eac`, the `main` HEAD.
+  It was first cut on the version commit `aeccc21`; the first CI and
+  `windows-release` runs failed when the five 100,001-channel tests in
+  `test/data/connect_service_test.dart` hit the 30 s default timeout on
+  Windows (then `PathAccessException` errno 32 on cleanup). `7110eac` gives
+  them a 3-minute timeout, and the tag was moved there before any release
+  existed. CI run `48830443276` and `windows-release` run `48831951175` passed.
+- Linux: the GitHub release "Klipa Player 0.1.8 (Linux amd64)" is published and
+  is the latest. Assets: `klipa-player_0.1.8-1_amd64.deb` (10,119,938 bytes,
+  SHA-256 `643eccbddee023bef3a66944ca47e5c079a1ccc44535e8704fe8dfd332da3f34`),
+  `SHA256SUMS.txt`, `sbom-source.cdx.json` (syft 1.57.2, 145 components) and
+  `THIRD_PARTY_NOTICES.md`. klipa.tv serves the same bytes at
+  `/downloads/desktop/klipa-player_0.1.8-1_amd64.deb` (verified after the
+  deploy, klipa-web operations row 57); the older packages stay served and the
+  site's `SHA256SUMS.txt` lists all seven. The site's notices file was already
+  identical to the 0.1.8 bundle's.
+- Gates run: `dart format` (78 files, 0 changed), `flutter analyze
+  --fatal-infos --fatal-warnings` (0 issues), `flutter test` on Linux (218
+  passed, 3 skipped as Windows-only), Store listing check (11 locales pass),
+  `flutter build linux --release`, `tool/package_linux.sh` (`SOURCE_DATE_EPOCH`
+  `1797008121`, reproducible), and `tool/validate_linux_install.sh --engine
+  docker` on Ubuntu 24.04 and Debian 13 (install, verify, start with zero TCP
+  connections, purge: PASS), and grype 0.121.1 over the source SBOM (0
+  findings).
+- Packaging pitfall: a bundle built after `flutter test` contained a stray
+  `native_assets.json` with an absolute G5 path. Remove `build/linux` and
+  `build/native_assets` before `flutter build linux --release`.
+- Windows: `windows-release` run `48831951175` packaged
+  `KlipaPlayer-0.1.8.0-x64.msix` with the Partner Center identity (57,374,553
+  bytes, SHA-256
+  `ff25f0cde291710e57fdff941d4cb177a668781ef7729a755f19fc23abaef21b`, kept in
+  `dist/windows-store/0.1.8/`). 217 tests passed, the HTTPS TLS probe passed,
+  and its test-signed copy installed, started with zero TCP connections and
+  passed WACK (overall PASS).
+- Partner Center (2026-12-11): Submission 3 for `9N20B60FQ5XP` uploaded and
+  validated `0.1.8.0` x64 (replacing `0.1.7.0`; the usual `runFullTrust`
+  warning, justification carried over) with all 11 locale "What's new" notes.
+  Set to publish as soon as it passes certification and submitted: **Update in
+  certification** at the time of writing.
+- Not run: the parser fuzz (no parser changed), the GPU media matrix, a Wayland
+  session, and an in-place MSIX upgrade.
+
 ## Status update: 2026-12-03, v0.1.7
 
 Cut on 2026-12-03 with the owner's explicit approval, shipping Klipa Connect
