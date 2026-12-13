@@ -517,7 +517,7 @@ class _DesktopLoadingSkeleton extends StatelessWidget {
   );
 }
 
-class _DesktopLibrary extends StatelessWidget {
+class _DesktopLibrary extends ConsumerWidget {
   const _DesktopLibrary({
     required this.state,
     required this.connectState,
@@ -551,58 +551,62 @@ class _DesktopLibrary extends StatelessWidget {
   final VoidCallback onSyncNow;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final expandedSources = constraints.maxWidth >= 1100;
-      final compact = constraints.maxWidth < 980;
-      final showPanels = !fullscreen && !sidebarHidden;
-      return Row(
-        children: [
-          if (showPanels) ...[
-            _SourceRail(
-              state: state,
-              connectState: connectState,
-              controller: controller,
-              actions: actions,
-              expanded: expandedSources,
-              onRenameSource: onRenameSource,
-              onRefreshSource: onRefreshSource,
-              onDeleteSource: onDeleteSource,
-              onSyncNow: onSyncNow,
-            ),
-            SizedBox(
-              width: compact ? 280 : 340,
-              child: _ChannelBrowser(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = DesktopStrings(ref.watch(desktopLocaleProvider));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final expandedSources = constraints.maxWidth >= 1100;
+        final compact = constraints.maxWidth < 980;
+        final showPanels = !fullscreen && !sidebarHidden;
+        return Row(
+          children: [
+            if (showPanels) ...[
+              _SourceRail(
                 state: state,
+                connectState: connectState,
                 controller: controller,
-                searchFocus: searchFocus,
-                showSourceFilter: !expandedSources,
+                actions: actions,
+                expanded: expandedSources,
                 onRenameSource: onRenameSource,
                 onRefreshSource: onRefreshSource,
                 onDeleteSource: onDeleteSource,
+                onSyncNow: onSyncNow,
+              ),
+              SizedBox(
+                width: compact ? 280 : 340,
+                child: _ChannelBrowser(
+                  state: state,
+                  controller: controller,
+                  searchFocus: searchFocus,
+                  showSourceFilter: !expandedSources,
+                  onRenameSource: onRenameSource,
+                  onRefreshSource: onRefreshSource,
+                  onDeleteSource: onDeleteSource,
+                ),
+              ),
+              const VerticalDivider(width: 1),
+            ],
+            Expanded(
+              child: PlayerPane(
+                channel: state.selectedChannel,
+                resumeChannel: state.resumeChannel,
+                strings: s,
+                onResume: state.resumeChannel == null
+                    ? null
+                    : () => controller.select(state.resumeChannel!),
+                controller: playerController,
+                onFullscreenChanged: onFullscreenChanged,
+                sidebarHidden: sidebarHidden,
+                onToggleSidebar: onToggleSidebar,
+                onPreviousChannel: () => controller.selectAdjacent(-1),
+                onNextChannel: () => controller.selectAdjacent(1),
               ),
             ),
-            const VerticalDivider(width: 1),
           ],
-          Expanded(
-            child: PlayerPane(
-              channel: state.selectedChannel,
-              resumeChannel: state.resumeChannel,
-              onResume: state.resumeChannel == null
-                  ? null
-                  : () => controller.select(state.resumeChannel!),
-              controller: playerController,
-              onFullscreenChanged: onFullscreenChanged,
-              sidebarHidden: sidebarHidden,
-              onToggleSidebar: onToggleSidebar,
-              onPreviousChannel: () => controller.selectAdjacent(-1),
-              onNextChannel: () => controller.selectAdjacent(1),
-            ),
-          ),
-        ],
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }
 
 class _SourceRail extends ConsumerWidget {
@@ -739,65 +743,68 @@ class _SourceRail extends ConsumerWidget {
     );
   }
 
-  Widget _compact(BuildContext context, WidgetRef ref) => Column(
-    children: [
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 18),
-        child: _BrandMark(size: 34),
-      ),
-      const Divider(height: 1),
-      const SizedBox(height: 10),
-      const _RailButton(
-        tooltip: 'Live TV',
-        icon: Icons.live_tv_rounded,
-        selected: true,
-      ),
-      const Spacer(),
-      _RailButton(
-        tooltip: 'Add local playlist',
-        icon: Icons.playlist_add_rounded,
-        onPressed: actions.openLocalPlaylist,
-      ),
-      _RailButton(
-        tooltip: 'Add playlist URL',
-        icon: Icons.add_link_rounded,
-        onPressed: actions.addPlaylistUrl,
-      ),
-      _RailButton(
-        tooltip: 'Use Xtream login',
-        icon: Icons.key_rounded,
-        onPressed: actions.useXtreamLogin,
-      ),
-      _RailButton(
-        tooltip: 'Receive from phone',
-        icon: Icons.phonelink_rounded,
-        onPressed: actions.receiveFromPhone,
-      ),
-      _RailButton(
-        key: const Key('open-klipa-connect-compact'),
-        tooltip: connectState.isConnected
-            ? 'Klipa Connect (v${connectState.lastSyncedVersion})'
-            : 'Klipa Connect',
-        icon: connectState.isConnected
-            ? Icons.cloud_done_rounded
-            : Icons.sync_rounded,
-        onPressed: actions.openConnect,
-      ),
-      _LanguageMenuButton(ref: ref, compact: true),
-      _RailButton(
-        tooltip: 'Reset app data',
-        icon: Icons.delete_outline_rounded,
-        onPressed: actions.resetAppData,
-      ),
-      _RailButton(
-        key: const Key('open-klipa-website-compact'),
-        tooltip: 'Open klipa.tv for phone & TV',
-        icon: Icons.phone_android_rounded,
-        onPressed: () => _openKlipaPage(context, _klipaWebsite),
-      ),
-      const SizedBox(height: 8),
-    ],
-  );
+  Widget _compact(BuildContext context, WidgetRef ref) {
+    final s = DesktopStrings(ref.watch(desktopLocaleProvider));
+    return Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 18),
+          child: _BrandMark(size: 34),
+        ),
+        const Divider(height: 1),
+        const SizedBox(height: 10),
+        _RailButton(
+          tooltip: s.liveTv,
+          icon: Icons.live_tv_rounded,
+          selected: true,
+        ),
+        const Spacer(),
+        _RailButton(
+          tooltip: 'Add local playlist',
+          icon: Icons.playlist_add_rounded,
+          onPressed: actions.openLocalPlaylist,
+        ),
+        _RailButton(
+          tooltip: 'Add playlist URL',
+          icon: Icons.add_link_rounded,
+          onPressed: actions.addPlaylistUrl,
+        ),
+        _RailButton(
+          tooltip: 'Use Xtream login',
+          icon: Icons.key_rounded,
+          onPressed: actions.useXtreamLogin,
+        ),
+        _RailButton(
+          tooltip: 'Receive from phone',
+          icon: Icons.phonelink_rounded,
+          onPressed: actions.receiveFromPhone,
+        ),
+        _RailButton(
+          key: const Key('open-klipa-connect-compact'),
+          tooltip: connectState.isConnected
+              ? 'Klipa Connect (v${connectState.lastSyncedVersion})'
+              : 'Klipa Connect',
+          icon: connectState.isConnected
+              ? Icons.cloud_done_rounded
+              : Icons.sync_rounded,
+          onPressed: actions.openConnect,
+        ),
+        _LanguageMenuButton(ref: ref, compact: true),
+        _RailButton(
+          tooltip: 'Reset app data',
+          icon: Icons.delete_outline_rounded,
+          onPressed: actions.resetAppData,
+        ),
+        _RailButton(
+          key: const Key('open-klipa-website-compact'),
+          tooltip: 'Open klipa.tv for phone & TV',
+          icon: Icons.phone_android_rounded,
+          onPressed: () => _openKlipaPage(context, _klipaWebsite),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
 
   Widget _sourceList() {
     final channelCounts = <String, int>{};
@@ -1310,7 +1317,7 @@ class _RailButton extends StatelessWidget {
   );
 }
 
-class _ChannelBrowser extends StatefulWidget {
+class _ChannelBrowser extends ConsumerStatefulWidget {
   const _ChannelBrowser({
     required this.state,
     required this.controller,
@@ -1330,10 +1337,10 @@ class _ChannelBrowser extends StatefulWidget {
   final ValueChanged<LibrarySource> onDeleteSource;
 
   @override
-  State<_ChannelBrowser> createState() => _ChannelBrowserState();
+  ConsumerState<_ChannelBrowser> createState() => _ChannelBrowserState();
 }
 
-class _ChannelBrowserState extends State<_ChannelBrowser> {
+class _ChannelBrowserState extends ConsumerState<_ChannelBrowser> {
   static const _tileExtent = 64.0;
   static const _listPadding = 6.0;
 
@@ -1399,6 +1406,7 @@ class _ChannelBrowserState extends State<_ChannelBrowser> {
       _ when state.sources.length == 1 => state.sources.single,
       _ => null,
     };
+    final s = DesktopStrings(ref.watch(desktopLocaleProvider));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1408,7 +1416,7 @@ class _ChannelBrowserState extends State<_ChannelBrowser> {
             children: [
               Expanded(
                 child: Text(
-                  'Live TV',
+                  s.liveTv,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.headlineSmall,
@@ -1465,10 +1473,7 @@ class _ChannelBrowserState extends State<_ChannelBrowser> {
                     key: const Key('source-filter'),
                     value: state.selectedSourceId,
                     items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('All sources'),
-                      ),
+                      DropdownMenuItem(value: null, child: Text(s.allSources)),
                       for (final source in state.sources)
                         DropdownMenuItem(
                           value: source.id,
@@ -1511,9 +1516,9 @@ class _ChannelBrowserState extends State<_ChannelBrowser> {
             key: const Key('channel-search'),
             focusNode: widget.searchFocus,
             onChanged: controller.search,
-            decoration: const InputDecoration(
-              hintText: 'Search channels',
-              prefixIcon: Icon(Icons.search_rounded, size: 19),
+            decoration: InputDecoration(
+              hintText: s.searchChannels,
+              prefixIcon: const Icon(Icons.search_rounded, size: 19),
               isDense: true,
             ),
           ),
@@ -1525,9 +1530,9 @@ class _ChannelBrowserState extends State<_ChannelBrowser> {
               key: const Key('category-filter'),
               value: state.selectedGroup,
               items: [
-                const DropdownMenuItem<String?>(
+                DropdownMenuItem<String?>(
                   value: null,
-                  child: Text('All categories'),
+                  child: Text(s.allCategories),
                 ),
                 for (final group in groups)
                   DropdownMenuItem<String?>(

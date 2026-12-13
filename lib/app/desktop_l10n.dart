@@ -414,6 +414,76 @@ class DesktopStrings {
     'zh': '选择一个频道',
   });
 
+  String get liveTv => _t(const {
+    'en': 'Live TV',
+    'es': 'TV en directo',
+    'pt': 'TV ao vivo',
+    'fr': 'TV en direct',
+    'de': 'Live-TV',
+    'it': 'TV in diretta',
+    'eu': 'Zuzeneko TB',
+    'pl': 'TV na żywo',
+    'tr': 'Canlı TV',
+    'ar': 'بث مباشر',
+    'zh': '直播电视',
+  });
+
+  String get searchChannels => _t(const {
+    'en': 'Search channels',
+    'es': 'Buscar canales',
+    'pt': 'Buscar canais',
+    'fr': 'Rechercher des chaînes',
+    'de': 'Sender suchen',
+    'it': 'Cerca canali',
+    'eu': 'Bilatu kanalak',
+    'pl': 'Szukaj kanałów',
+    'tr': 'Kanal ara',
+    'ar': 'ابحث في القنوات',
+    'zh': '搜索频道',
+  });
+
+  String get allCategories => _t(const {
+    'en': 'All categories',
+    'es': 'Todas las categorías',
+    'pt': 'Todas as categorias',
+    'fr': 'Toutes les catégories',
+    'de': 'Alle Kategorien',
+    'it': 'Tutte le categorie',
+    'eu': 'Kategoria guztiak',
+    'pl': 'Wszystkie kategorie',
+    'tr': 'Tüm kategoriler',
+    'ar': 'جميع الفئات',
+    'zh': '全部分类',
+  });
+
+  String get allSources => _t(const {
+    'en': 'All sources',
+    'es': 'Todas las fuentes',
+    'pt': 'Todas as fontes',
+    'fr': 'Toutes les sources',
+    'de': 'Alle Quellen',
+    'it': 'Tutte le sorgenti',
+    'eu': 'Iturri guztiak',
+    'pl': 'Wszystkie źródła',
+    'tr': 'Tüm kaynaklar',
+    'ar': 'جميع المصادر',
+    'zh': '全部源',
+  });
+
+  String resumeChannel(String name) => _t(const {
+    'en': 'Resume {name}',
+    'es': 'Reanudar {name}',
+    'pt': 'Retomar {name}',
+    'fr': 'Reprendre {name}',
+    'de': '{name} fortsetzen',
+    'it': 'Riprendi {name}',
+    'eu': 'Jarraitu {name}',
+    'pl': 'Wznów {name}',
+    'tr': '{name} devam et',
+    'ar': 'استئناف {name}',
+    'zh': '继续播放 {name}',
+  }).replaceAll('{name}', name);
+
   String get tryAgain => _t(const {
     'en': 'Try again',
     'es': 'Reintentar',

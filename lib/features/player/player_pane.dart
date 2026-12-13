@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/app_theme.dart';
+import '../../app/desktop_l10n.dart';
 import '../../core/security/network_policy.dart';
 import '../../core/security/sensitive_data_redactor.dart';
 import '../../domain/channel.dart';
@@ -35,6 +36,7 @@ class PlayerPane extends StatefulWidget {
     this.onToggleSidebar,
     this.onPreviousChannel,
     this.onNextChannel,
+    this.strings = const DesktopStrings('en'),
     this.controller,
     this.windowController = const MethodChannelAppWindowController(),
     this.playerFactory = createMediaKitVideoPlayerPort,
@@ -56,6 +58,7 @@ class PlayerPane extends StatefulWidget {
   final VoidCallback? onToggleSidebar;
   final VoidCallback? onPreviousChannel;
   final VoidCallback? onNextChannel;
+  final DesktopStrings strings;
   final PlayerPaneController? controller;
   final AppWindowController windowController;
   final VideoPlayerPortFactory playerFactory;
@@ -639,6 +642,7 @@ class _PlayerPaneState extends State<PlayerPane> {
             child: _EmptyPlayer(
               resumeChannel: widget.resumeChannel,
               onResume: widget.onResume,
+              strings: widget.strings,
             ),
           ),
         ),
@@ -802,58 +806,65 @@ class _PlayerPaneState extends State<PlayerPane> {
 }
 
 class _EmptyPlayer extends StatelessWidget {
-  const _EmptyPlayer({this.resumeChannel, this.onResume});
+  const _EmptyPlayer({
+    this.resumeChannel,
+    this.onResume,
+    this.strings = const DesktopStrings('en'),
+  });
 
   final Channel? resumeChannel;
   final VoidCallback? onResume;
+  final DesktopStrings strings;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: KlipaColors.ink,
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: KlipaColors.inkRaised,
-              borderRadius: BorderRadius.circular(KlipaRadius.card),
-              border: Border.all(color: KlipaColors.borderStrong),
-            ),
-            child: const Icon(
-              Icons.live_tv_rounded,
-              size: 28,
-              color: KlipaColors.foregroundMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Choose a channel',
-            style: TextStyle(
-              color: KlipaColors.foreground,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (resumeChannel case final channel?) ...[
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              key: const Key('resume-last-channel'),
-              onPressed: onResume,
-              icon: const Icon(Icons.play_arrow_rounded, size: 18),
-              label: Text(
-                'Resume ${channel.name}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: KlipaColors.ink,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: KlipaColors.inkRaised,
+                borderRadius: BorderRadius.circular(KlipaRadius.card),
+                border: Border.all(color: KlipaColors.borderStrong),
+              ),
+              child: const Icon(
+                Icons.live_tv_rounded,
+                size: 28,
+                color: KlipaColors.foregroundMuted,
               ),
             ),
+            const SizedBox(height: 16),
+            Text(
+              strings.chooseChannel,
+              style: const TextStyle(
+                color: KlipaColors.foreground,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (resumeChannel case final channel?) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                key: const Key('resume-last-channel'),
+                onPressed: onResume,
+                icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                label: Text(
+                  strings.resumeChannel(channel.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _PlayerError extends StatelessWidget {
