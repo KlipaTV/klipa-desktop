@@ -8,14 +8,14 @@ approves a release destination and audience.
 
 Cut on 2026-12-11 with the owner's approval ("en windows publica tu"). The
 app's Klipa Connect and source-transfer calls go to `api.klipa.tv` instead of
-`klipa.tv` (`be8821b`, `lib/data/klipa_api.dart`); pairing links and website
+`klipa.tv` (`0afb8b3`, `lib/data/klipa_api.dart`); pairing links and website
 links stay on `klipa.tv`.
 
-- Tag `v0.1.8` (annotated, unsigned) resolves to `7110eac`, the `main` HEAD.
-  It was first cut on the version commit `aeccc21`; the first CI and
+- Tag `v0.1.8` (annotated, unsigned) resolves to `831964e`, the `main` HEAD.
+  It was first cut on the version commit `0e7e264`; the first CI and
   `windows-release` runs failed when the five 100,001-channel tests in
   `test/data/connect_service_test.dart` hit the 30 s default timeout on
-  Windows (then `PathAccessException` errno 32 on cleanup). `7110eac` gives
+  Windows (then `PathAccessException` errno 32 on cleanup). `831964e` gives
   them a 3-minute timeout, and the tag was moved there before any release
   existed. CI run `48830443276` and `windows-release` run `48831951175` passed.
 - Linux: the GitHub release "Klipa Player 0.1.8 (Linux amd64)" is published and
@@ -56,10 +56,10 @@ links stay on `klipa.tv`.
 ## Status update: 2026-12-03, v0.1.7
 
 Cut on 2026-12-03 with the owner's explicit approval, shipping Klipa Connect
-(beta) end-to-end encrypted household sync and QR pairing (`5757e04`).
+(beta) end-to-end encrypted household sync and QR pairing (`0550f8d`).
 
 - Tag `v0.1.7` (annotated, unsigned) resolves to
-  `5757e0404d742214ccc869bf0af8b565526794a5`, the `main` HEAD it was cut from.
+  `0550f8d1105273672a8b092e10a76cfddab9a04b`, the `main` HEAD it was cut from.
   CI passed on that commit on `windows-latest` (run `47055037398`).
 - Linux: the GitHub release "Klipa Player 0.1.7 (Linux amd64)" is published and
   is the latest. Assets: `klipa-player_0.1.7-1_amd64.deb` (10,119,722 bytes,
@@ -104,12 +104,12 @@ Cut on 2026-12-03 with the owner's explicit approval, shipping Klipa Connect
 ## Status update: 2026-11-27, v0.1.6
 
 Cut on 2026-11-27 with the owner's explicit approval ("Luz verde trabaja"),
-shipping phone-to-desktop source transfer (`98089e2`, `d817128`) together with
+shipping phone-to-desktop source transfer (`aafac6e`, `6dc0e2b`) together with
 the 0.10 interface so Windows Partner Center can jump directly from `0.1.4` to
 `0.1.6` in one submission.
 
 - Tag `v0.1.6` (annotated, unsigned) resolves to
-  `4cd0f8d2de1073e06cc3d61bf77ebc297c424d73`, the `main` HEAD it was cut from.
+  `0c148c081ce7ea2d57781002dc0ae9aa290b83d3`, the `main` HEAD it was cut from.
   CI passed on that commit on `windows-latest` (run `45961606254`).
 - Linux: the GitHub release "Klipa Player 0.1.6 (Linux amd64)" is published and
   is the latest. Assets: `klipa-player_0.1.6-1_amd64.deb` (9,946,916 bytes,
@@ -146,10 +146,10 @@ the 0.10 interface so Windows Partner Center can jump directly from `0.1.4` to
 ## Status update: 2026-11-22, v0.1.5
 
 Cut on 2026-11-22 with the owner's explicit approval ("Windows y linux publica
-cuando quieras"), to ship the 0.10 interface (`2823b11`) on both platforms.
+cuando quieras"), to ship the 0.10 interface (`2e12c64`) on both platforms.
 
 - Tag `v0.1.5` (annotated, unsigned) resolves to
-  `80d9e9b3be39abbdab94388fde061d9d057b7486`, the `main` HEAD it was cut from.
+  `b658a3b023c81e27ccdb3403d8e17bb7a3a753f8`, the `main` HEAD it was cut from.
   CI passed on that commit on `windows-latest` (run 45031326841).
 - Linux: the GitHub release "Klipa Player 0.1.5 (Linux amd64)" is published and
   is the latest. Assets: `klipa-player_0.1.5-1_amd64.deb` (9,929,488 bytes,
