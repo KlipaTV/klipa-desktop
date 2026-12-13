@@ -31,6 +31,8 @@ class PlayerPane extends StatefulWidget {
     this.resumeChannel,
     this.onResume,
     this.onFullscreenChanged,
+    this.sidebarHidden = false,
+    this.onToggleSidebar,
     this.onPreviousChannel,
     this.onNextChannel,
     this.controller,
@@ -50,6 +52,8 @@ class PlayerPane extends StatefulWidget {
   final Channel? resumeChannel;
   final VoidCallback? onResume;
   final ValueChanged<bool>? onFullscreenChanged;
+  final bool sidebarHidden;
+  final VoidCallback? onToggleSidebar;
   final VoidCallback? onPreviousChannel;
   final VoidCallback? onNextChannel;
   final PlayerPaneController? controller;
@@ -655,6 +659,7 @@ class _PlayerPaneState extends State<PlayerPane> {
         const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
         const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
         const SingleActivator(LogicalKeyboardKey.escape): _exitFullscreen,
+        const SingleActivator(LogicalKeyboardKey.keyB): ?widget.onToggleSidebar,
         for (final key in _previousChannelKeys)
           SingleActivator(key): () => _zap(widget.onPreviousChannel),
         for (final key in _nextChannelKeys)
@@ -703,12 +708,30 @@ class _PlayerPaneState extends State<PlayerPane> {
                           children: [
                             const DesktopTallyLoader(size: 18),
                             const SizedBox(width: 12),
-                            Text(
-                              _reconnecting ? 'Reconnecting…' : 'Tuning…',
-                              style: const TextStyle(
-                                color: KlipaColors.foreground,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    channel.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: KlipaColors.foreground,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    _reconnecting ? 'Reconnecting…' : 'Tuning…',
+                                    style: const TextStyle(
+                                      color: KlipaColors.foregroundMuted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -719,6 +742,9 @@ class _PlayerPaneState extends State<PlayerPane> {
                     _PlayerError(
                       message: error,
                       onRetry: () => _requestOpen(channel),
+                      onNextChannel: widget.onNextChannel == null
+                          ? null
+                          : () => _zap(widget.onNextChannel),
                     ),
                   Align(
                     alignment: Alignment.bottomCenter,
@@ -752,6 +778,14 @@ class _PlayerPaneState extends State<PlayerPane> {
                                 : _setVolume,
                             onFitChanged: _toggleFit,
                             onFullscreenChanged: _toggleFullscreen,
+                            onPreviousChannel: widget.onPreviousChannel == null
+                                ? null
+                                : () => _zap(widget.onPreviousChannel),
+                            onNextChannel: widget.onNextChannel == null
+                                ? null
+                                : () => _zap(widget.onNextChannel),
+                            sidebarHidden: widget.sidebarHidden,
+                            onToggleSidebar: widget.onToggleSidebar,
                           ),
                         ),
                       ),
@@ -823,10 +857,15 @@ class _EmptyPlayer extends StatelessWidget {
 }
 
 class _PlayerError extends StatelessWidget {
-  const _PlayerError({required this.message, required this.onRetry});
+  const _PlayerError({
+    required this.message,
+    required this.onRetry,
+    this.onNextChannel,
+  });
 
   final String message;
   final VoidCallback onRetry;
+  final VoidCallback? onNextChannel;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -872,10 +911,24 @@ class _PlayerError extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Try again'),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Try again'),
+                  ),
+                  if (onNextChannel case final onNext?)
+                    OutlinedButton.icon(
+                      key: const Key('error-next-channel'),
+                      onPressed: onNext,
+                      icon: const Icon(Icons.skip_next_rounded, size: 18),
+                      label: const Text('Next channel'),
+                    ),
+                ],
               ),
             ],
           ),

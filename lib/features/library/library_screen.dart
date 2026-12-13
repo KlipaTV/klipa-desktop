@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_theme.dart';
+import '../../app/desktop_l10n.dart';
+import '../../core/smart_paste.dart';
 import '../../domain/channel.dart';
 import '../../domain/channel_schedule.dart';
 import '../../domain/library_source.dart';
@@ -15,6 +17,7 @@ import 'connect_controller.dart';
 import 'connect_dialog.dart';
 import 'library_controller.dart';
 import 'library_state.dart';
+import 'public_channels_dialog.dart';
 import 'source_transfer_dialog.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -28,6 +31,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _searchFocus = FocusNode(debugLabel: 'channel-search');
   final _playerController = PlayerPaneController();
   var _fullscreen = false;
+  var _sidebarHidden = false;
 
   @override
   void dispose() {
@@ -96,9 +100,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       unawaited(controller.refreshSource(source.id)),
                   onDeleteSource: (source) => _deleteSource(source, controller),
                   fullscreen: _fullscreen,
+                  sidebarHidden: _sidebarHidden,
+                  onToggleSidebar: () {
+                    if (mounted) {
+                      setState(() => _sidebarHidden = !_sidebarHidden);
+                    }
+                  },
                   onFullscreenChanged: (fullscreen) {
                     if (mounted) setState(() => _fullscreen = fullscreen);
                   },
+                  onSyncNow: () => unawaited(
+                    ref.read(connectControllerProvider.notifier).syncNow(),
+                  ),
                 ),
               if (state.isImporting || state.isResetting)
                 Positioned.fill(
@@ -166,7 +179,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-class _Onboarding extends StatelessWidget {
+class _Onboarding extends ConsumerWidget {
   const _Onboarding({
     required this.actions,
     required this.recoveryRequired,
@@ -178,130 +191,158 @@ class _Onboarding extends StatelessWidget {
   final VoidCallback onReset;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Center(child: _BrandMark(size: 48)),
-            const SizedBox(height: 14),
-            Text(
-              'Your channels. Nothing else.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.displaySmall,
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'A lightweight desktop player from Klipa. Add a playlist '
-              'you are authorized to use; Klipa does not provide content.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: KlipaColors.foregroundDim, height: 1.45),
-            ),
-            if (recoveryRequired) ...[
-              const SizedBox(height: 14),
-              Center(
-                child: OutlinedButton.icon(
-                  key: const Key('recover-reset-app-data'),
-                  onPressed: onReset,
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  label: const Text('Reset app data'),
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            _OnboardingOptionCard(
-              key: const Key('add-xtream-login'),
-              icon: Icons.person_rounded,
-              accent: true,
-              title: 'Account',
-              subtitle: 'Xtream · username & password',
-              onTap: actions.useXtreamLogin,
-            ),
-            const SizedBox(height: 8),
-            _OnboardingOptionCard(
-              key: const Key('add-playlist-url'),
-              icon: Icons.link_rounded,
-              title: 'M3U URL',
-              subtitle: '.m3u or .m3u8 link',
-              onTap: actions.addPlaylistUrl,
-              trailing: Tooltip(
-                message: 'Paste',
-                child: Semantics(
-                  button: true,
-                  label: 'Paste',
-                  child: Material(
-                    color: KlipaColors.tallyFill,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      key: const Key('paste-playlist-url'),
-                      customBorder: const CircleBorder(),
-                      onTap: actions.pastePlaylistUrl,
-                      child: const SizedBox.square(
-                        dimension: 40,
-                        child: Icon(
-                          Icons.content_paste_rounded,
-                          size: 19,
-                          color: KlipaColors.onTally,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = DesktopStrings.of(ref);
+    return Stack(
+      children: [
+        Positioned(top: 14, right: 16, child: _LanguageMenuButton(ref: ref)),
+        Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(child: _BrandMark(size: 48)),
+                  const SizedBox(height: 14),
+                  Text(
+                    l10n.onboardingTitle,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.displaySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.onboardingSubtitle,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: KlipaColors.foregroundDim,
+                      height: 1.45,
+                    ),
+                  ),
+                  if (recoveryRequired) ...[
+                    const SizedBox(height: 14),
+                    Center(
+                      child: OutlinedButton.icon(
+                        key: const Key('recover-reset-app-data'),
+                        onPressed: onReset,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: const Text('Reset app data'),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  _OnboardingOptionCard(
+                    key: const Key('add-xtream-login'),
+                    icon: Icons.person_rounded,
+                    accent: true,
+                    title: l10n.account,
+                    subtitle: l10n.accountHint,
+                    onTap: actions.useXtreamLogin,
+                  ),
+                  const SizedBox(height: 8),
+                  _OnboardingOptionCard(
+                    key: const Key('add-playlist-url'),
+                    icon: Icons.link_rounded,
+                    title: l10n.m3uUrl,
+                    subtitle: l10n.m3uUrlHint,
+                    onTap: actions.addPlaylistUrl,
+                    trailing: Tooltip(
+                      message: l10n.paste,
+                      child: Semantics(
+                        button: true,
+                        label: l10n.paste,
+                        child: Material(
+                          color: KlipaColors.tallyFill,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            key: const Key('paste-playlist-url'),
+                            customBorder: const CircleBorder(),
+                            onTap: actions.pastePlaylistUrl,
+                            child: const SizedBox.square(
+                              dimension: 40,
+                              child: Icon(
+                                Icons.content_paste_rounded,
+                                size: 19,
+                                color: KlipaColors.onTally,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _OnboardingOptionCard(
-              key: const Key('open-local-playlist'),
-              icon: Icons.description_rounded,
-              title: 'File',
-              subtitle: 'Open a local .m3u or .m3u8 file',
-              onTap: actions.openLocalPlaylist,
-            ),
-            const SizedBox(height: 8),
-            _OnboardingOptionCard(
-              key: const Key('receive-from-phone'),
-              icon: Icons.phonelink_rounded,
-              title: 'Receive from phone',
-              subtitle: 'Transfer a source with a one-time code',
-              onTap: actions.receiveFromPhone,
-            ),
-            const SizedBox(height: 8),
-            _OnboardingOptionCard(
-              key: const Key('open-klipa-connect-onboarding'),
-              icon: Icons.sync_rounded,
-              title: 'Klipa Connect',
-              subtitle: 'Sync encrypted library across devices',
-              onTap: actions.openConnect,
-            ),
-            const SizedBox(height: 16),
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.lock_outline_rounded,
-                  size: 15,
-                  color: KlipaColors.foregroundDim,
-                ),
-                SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    'Your library is encrypted on this desktop. No telemetry is sent.',
-                    style: TextStyle(
+                  const SizedBox(height: 8),
+                  _OnboardingOptionCard(
+                    key: const Key('open-local-playlist'),
+                    icon: Icons.description_rounded,
+                    title: l10n.file,
+                    subtitle: l10n.fileHint,
+                    onTap: actions.openLocalPlaylist,
+                  ),
+                  const SizedBox(height: 8),
+                  _OnboardingOptionCard(
+                    key: const Key('receive-from-phone'),
+                    icon: Icons.phonelink_rounded,
+                    title: l10n.receiveFromPhone,
+                    subtitle: l10n.receiveFromPhoneHint,
+                    onTap: actions.receiveFromPhone,
+                  ),
+                  const SizedBox(height: 8),
+                  _OnboardingOptionCard(
+                    key: const Key('open-klipa-connect-onboarding'),
+                    icon: Icons.sync_rounded,
+                    title: 'Klipa Connect',
+                    subtitle: l10n.connectHint,
+                    onTap: actions.openConnect,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.publicChannelsPrompt,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
                       color: KlipaColors.foregroundDim,
                       fontSize: 12,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Center(
+                    child: OutlinedButton.icon(
+                      key: const Key('onboarding-public-channels'),
+                      onPressed: actions.openPublicChannels,
+                      icon: const Icon(Icons.public_rounded, size: 18),
+                      label: Text(l10n.publicChannels),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 15,
+                        color: KlipaColors.foregroundDim,
+                      ),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          l10n.privacyFooter,
+                          style: const TextStyle(
+                            color: KlipaColors.foregroundDim,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      ],
+    );
+  }
 }
 
 class _OnboardingOptionCard extends StatelessWidget {
@@ -488,7 +529,10 @@ class _DesktopLibrary extends StatelessWidget {
     required this.onRefreshSource,
     required this.onDeleteSource,
     required this.fullscreen,
+    required this.sidebarHidden,
+    required this.onToggleSidebar,
     required this.onFullscreenChanged,
+    required this.onSyncNow,
   });
 
   final LibraryState state;
@@ -501,16 +545,20 @@ class _DesktopLibrary extends StatelessWidget {
   final ValueChanged<LibrarySource> onRefreshSource;
   final ValueChanged<LibrarySource> onDeleteSource;
   final bool fullscreen;
+  final bool sidebarHidden;
+  final VoidCallback onToggleSidebar;
   final ValueChanged<bool> onFullscreenChanged;
+  final VoidCallback onSyncNow;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final expandedSources = constraints.maxWidth >= 1100;
       final compact = constraints.maxWidth < 980;
+      final showPanels = !fullscreen && !sidebarHidden;
       return Row(
         children: [
-          if (!fullscreen) ...[
+          if (showPanels) ...[
             _SourceRail(
               state: state,
               connectState: connectState,
@@ -520,6 +568,7 @@ class _DesktopLibrary extends StatelessWidget {
               onRenameSource: onRenameSource,
               onRefreshSource: onRefreshSource,
               onDeleteSource: onDeleteSource,
+              onSyncNow: onSyncNow,
             ),
             SizedBox(
               width: compact ? 280 : 340,
@@ -544,6 +593,8 @@ class _DesktopLibrary extends StatelessWidget {
                   : () => controller.select(state.resumeChannel!),
               controller: playerController,
               onFullscreenChanged: onFullscreenChanged,
+              sidebarHidden: sidebarHidden,
+              onToggleSidebar: onToggleSidebar,
               onPreviousChannel: () => controller.selectAdjacent(-1),
               onNextChannel: () => controller.selectAdjacent(1),
             ),
@@ -554,7 +605,7 @@ class _DesktopLibrary extends StatelessWidget {
   );
 }
 
-class _SourceRail extends StatelessWidget {
+class _SourceRail extends ConsumerWidget {
   const _SourceRail({
     required this.state,
     required this.connectState,
@@ -564,6 +615,7 @@ class _SourceRail extends StatelessWidget {
     required this.onRenameSource,
     required this.onRefreshSource,
     required this.onDeleteSource,
+    required this.onSyncNow,
   });
 
   final LibraryState state;
@@ -574,112 +626,120 @@ class _SourceRail extends StatelessWidget {
   final ValueChanged<LibrarySource> onRenameSource;
   final ValueChanged<LibrarySource> onRefreshSource;
   final ValueChanged<LibrarySource> onDeleteSource;
+  final VoidCallback onSyncNow;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context, WidgetRef ref) => Container(
     width: expanded ? 236 : 72,
     color: KlipaColors.inkRaised,
-    child: expanded ? _expanded(context) : _compact(context),
+    child: expanded ? _expanded(context, ref) : _compact(context, ref),
   );
 
-  Widget _expanded(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 12, 14),
-        child: Row(
-          children: [
-            _BrandMark(size: 34),
-            SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                'Klipa Player',
-                maxLines: 1,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+  Widget _expanded(BuildContext context, WidgetRef ref) {
+    final l10n = DesktopStrings.of(ref);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 10, 14),
+          child: Row(
+            children: [
+              const _BrandMark(size: 34),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Text(
+                  'Klipa Player',
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
-      const Divider(height: 1),
-      const SizedBox(height: 10),
-      _SourceListTile(
-        key: const Key('source-all'),
-        name: 'All channels',
-        count: state.channels.length,
-        selected: state.selectedSourceId == null,
-        icon: Icons.live_tv_rounded,
-        onPressed: () => controller.filterSource(null),
-      ),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(18, 18, 12, 7),
-        child: Text(
-          'SOURCES',
-          style: TextStyle(
-            color: KlipaColors.foregroundDim,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
+              _LanguageMenuButton(ref: ref, compact: true),
+            ],
           ),
         ),
-      ),
-      Expanded(child: _sourceList()),
-      const Divider(height: 1),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
-        child: _ConnectRailRow(
-          key: const Key('open-klipa-connect-expanded'),
-          connectState: connectState,
-          onTap: actions.openConnect,
+        const Divider(height: 1),
+        const SizedBox(height: 10),
+        _SourceListTile(
+          key: const Key('source-all'),
+          name: l10n.allChannels,
+          count: state.channels.length,
+          selected: state.selectedSourceId == null,
+          icon: Icons.live_tv_rounded,
+          onPressed: () => controller.filterSource(null),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _SmallRailButton(
-              tooltip: 'Add local playlist',
-              icon: Icons.playlist_add_rounded,
-              onPressed: actions.openLocalPlaylist,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 12, 7),
+          child: Text(
+            l10n.sourcesHeading,
+            style: const TextStyle(
+              color: KlipaColors.foregroundDim,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
             ),
-            _SmallRailButton(
-              tooltip: 'Add playlist URL',
-              icon: Icons.add_link_rounded,
-              onPressed: actions.addPlaylistUrl,
-            ),
-            _SmallRailButton(
-              tooltip: 'Use Xtream login',
-              icon: Icons.key_rounded,
-              onPressed: actions.useXtreamLogin,
-            ),
-            _SmallRailButton(
-              tooltip: 'Receive from phone',
-              icon: Icons.phonelink_rounded,
-              onPressed: actions.receiveFromPhone,
-            ),
-            _SmallRailButton(
-              tooltip: 'Reset app data',
-              icon: Icons.delete_outline_rounded,
-              onPressed: actions.resetAppData,
-            ),
-          ],
+          ),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 1, 8, 8),
-        child: _FooterLink(
-          key: const Key('open-klipa-website-expanded'),
-          tooltip: 'Open klipa.tv in your browser',
-          icon: Icons.phone_android_rounded,
-          label: 'Klipa on phone & TV',
-          onTap: () => _openKlipaPage(context, _klipaWebsite),
+        Expanded(child: _sourceList()),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+          child: _ConnectRailRow(
+            key: const Key('open-klipa-connect-expanded'),
+            connectState: connectState,
+            onTap: actions.openConnect,
+            onSyncNow: connectState.isConnected && !connectState.isBusy
+                ? onSyncNow
+                : null,
+          ),
         ),
-      ),
-    ],
-  );
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _SmallRailButton(
+                tooltip: 'Add local playlist',
+                icon: Icons.playlist_add_rounded,
+                onPressed: actions.openLocalPlaylist,
+              ),
+              _SmallRailButton(
+                tooltip: 'Add playlist URL',
+                icon: Icons.add_link_rounded,
+                onPressed: actions.addPlaylistUrl,
+              ),
+              _SmallRailButton(
+                tooltip: 'Use Xtream login',
+                icon: Icons.key_rounded,
+                onPressed: actions.useXtreamLogin,
+              ),
+              _SmallRailButton(
+                tooltip: l10n.receiveFromPhone,
+                icon: Icons.phonelink_rounded,
+                onPressed: actions.receiveFromPhone,
+              ),
+              _SmallRailButton(
+                tooltip: 'Reset app data',
+                icon: Icons.delete_outline_rounded,
+                onPressed: actions.resetAppData,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 1, 8, 8),
+          child: _FooterLink(
+            key: const Key('open-klipa-website-expanded'),
+            tooltip: 'Open klipa.tv in your browser',
+            icon: Icons.phone_android_rounded,
+            label: l10n.klipaOnPhoneTv,
+            onTap: () => _openKlipaPage(context, _klipaWebsite),
+          ),
+        ),
+      ],
+    );
+  }
 
-  Widget _compact(BuildContext context) => Column(
+  Widget _compact(BuildContext context, WidgetRef ref) => Column(
     children: [
       const Padding(
         padding: EdgeInsets.symmetric(vertical: 18),
@@ -723,6 +783,7 @@ class _SourceRail extends StatelessWidget {
             : Icons.sync_rounded,
         onPressed: actions.openConnect,
       ),
+      _LanguageMenuButton(ref: ref, compact: true),
       _RailButton(
         tooltip: 'Reset app data',
         icon: Icons.delete_outline_rounded,
@@ -795,6 +856,9 @@ class _LibraryActions {
        receiveFromPhone = enabled
            ? (() => unawaited(_showSourceTransferDialog(context, controller)))
            : null,
+       openPublicChannels = enabled
+           ? (() => unawaited(_showPublicChannelsImport(context, controller)))
+           : null,
        openConnect = enabled ? onOpenConnect : null,
        resetAppData = enabled ? onReset : null;
 
@@ -803,6 +867,7 @@ class _LibraryActions {
   final VoidCallback? pastePlaylistUrl;
   final VoidCallback? useXtreamLogin;
   final VoidCallback? receiveFromPhone;
+  final VoidCallback? openPublicChannels;
   final VoidCallback? openConnect;
   final VoidCallback? resetAppData;
 }
@@ -919,10 +984,12 @@ class _ConnectRailRow extends StatelessWidget {
     super.key,
     required this.connectState,
     required this.onTap,
+    this.onSyncNow,
   });
 
   final ConnectUiState connectState;
   final VoidCallback? onTap;
+  final VoidCallback? onSyncNow;
 
   @override
   Widget build(BuildContext context) {
@@ -940,55 +1007,158 @@ class _ConnectRailRow extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(7),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(7),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        connected
+                            ? Icons.cloud_done_rounded
+                            : Icons.sync_rounded,
+                        size: 16,
+                        color: connected
+                            ? KlipaColors.success
+                            : KlipaColors.foregroundDim,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          'Klipa Connect',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: connected
+                                ? KlipaColors.foreground
+                                : KlipaColors.foregroundMuted,
+                            fontSize: 12,
+                            fontWeight: connected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (connected)
+                        Text(
+                          'v${connectState.lastSyncedVersion}',
+                          style: const TextStyle(
+                            color: KlipaColors.foregroundDim,
+                            fontSize: 10.5,
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 15,
+                          color: KlipaColors.foregroundDim,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (onSyncNow case final sync?)
+              Tooltip(
+                message: 'Sync now',
+                child: InkWell(
+                  key: const Key('rail-sync-now'),
+                  onTap: sync,
+                  borderRadius: BorderRadius.circular(6),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.refresh_rounded,
+                      size: 15,
+                      color: KlipaColors.foregroundMuted,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LanguageMenuButton extends StatelessWidget {
+  const _LanguageMenuButton({required this.ref, this.compact = false});
+
+  final WidgetRef ref;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = ref.watch(desktopLocaleProvider);
+    final l10n = DesktopStrings.forCode(current);
+    return PopupMenuButton<String>(
+      key: Key(compact ? 'language-menu-compact' : 'language-menu-onboarding'),
+      tooltip: l10n.language,
+      initialValue: current,
+      onSelected: (code) =>
+          ref.read(desktopLocaleProvider.notifier).setLocale(code),
+      itemBuilder: (_) => [
+        for (final option in desktopLocales)
+          PopupMenuItem<String>(
+            value: option.code,
             child: Row(
               children: [
-                Icon(
-                  connected ? Icons.cloud_done_rounded : Icons.sync_rounded,
-                  size: 16,
-                  color: connected
-                      ? KlipaColors.foreground
-                      : KlipaColors.foregroundDim,
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Klipa Connect',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: connected
-                          ? KlipaColors.foreground
-                          : KlipaColors.foregroundMuted,
-                      fontSize: 12,
-                      fontWeight: connected ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                if (connected)
-                  Text(
-                    'v${connectState.lastSyncedVersion}',
-                    style: const TextStyle(
-                      color: KlipaColors.foregroundDim,
-                      fontSize: 10.5,
-                    ),
+                if (option.code == current)
+                  const Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: KlipaColors.tally,
                   )
                 else
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 15,
-                    color: KlipaColors.foregroundDim,
-                  ),
+                  const SizedBox(width: 16),
+                const SizedBox(width: 8),
+                Text(option.nativeName),
               ],
             ),
           ),
-        ),
-      ),
+      ],
+      child: compact
+          ? const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(
+                Icons.language_rounded,
+                size: 18,
+                color: KlipaColors.foregroundDim,
+              ),
+            )
+          : Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: KlipaColors.inkRaised,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: KlipaColors.borderStrong),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.language_rounded,
+                    size: 16,
+                    color: KlipaColors.foregroundMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    current.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: KlipaColors.foreground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -1856,15 +2026,23 @@ Future<void> _pasteAndShowUrlDialog(
 ) async {
   final data = await Clipboard.getData(Clipboard.kTextPlain);
   final text = data?.text?.trim() ?? '';
-  final uri = Uri.tryParse(text);
-  final initialUrl =
-      uri != null &&
-          (uri.scheme == 'http' || uri.scheme == 'https') &&
-          uri.host.isNotEmpty
-      ? text
-      : null;
   if (!context.mounted) return;
+  final xtream = SmartPaste.extractXtream(text);
+  if (xtream != null) {
+    await _showXtreamDialog(context, controller, initial: xtream);
+    return;
+  }
+  final initialUrl = SmartPaste.extractDirectUrl(text);
   await _showUrlDialog(context, controller, initialUrl: initialUrl);
+}
+
+Future<void> _showPublicChannelsImport(
+  BuildContext context,
+  LibraryController controller,
+) async {
+  final url = await showPublicChannelsDialog(context);
+  if (url == null || !context.mounted) return;
+  await controller.importUrl(url, allowPrivateNetwork: false);
 }
 
 Future<void> _showUrlDialog(
@@ -1921,11 +2099,12 @@ Future<void> _showSourceTransferDialog(
 
 Future<void> _showXtreamDialog(
   BuildContext context,
-  LibraryController controller,
-) async {
+  LibraryController controller, {
+  ParsedXtreamCredentials? initial,
+}) async {
   final request = await showDialog<_XtreamImportRequest>(
     context: context,
-    builder: (context) => const _XtreamImportDialog(),
+    builder: (context) => _XtreamImportDialog(initial: initial),
   );
   if (request == null) return;
   await controller.importXtream(
@@ -2062,17 +2241,41 @@ class _XtreamImportRequest {
 }
 
 class _XtreamImportDialog extends StatefulWidget {
-  const _XtreamImportDialog();
+  const _XtreamImportDialog({this.initial});
+
+  final ParsedXtreamCredentials? initial;
 
   @override
   State<_XtreamImportDialog> createState() => _XtreamImportDialogState();
 }
 
 class _XtreamImportDialogState extends State<_XtreamImportDialog> {
-  final _serverController = TextEditingController();
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
+  late final _serverController = TextEditingController(
+    text: widget.initial?.server ?? '',
+  );
+  late final _usernameController = TextEditingController(
+    text: widget.initial?.username ?? '',
+  );
+  late final _passwordController = TextEditingController(
+    text: widget.initial?.password ?? '',
+  );
   var _allowPrivateNetwork = false;
+
+  void _applyParsed(ParsedXtreamCredentials creds) {
+    _serverController.text = creds.server;
+    _usernameController.text = creds.username;
+    _passwordController.text = creds.password;
+  }
+
+  Future<void> _pasteCredentials() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (!mounted || text.isEmpty) return;
+    final parsed = SmartPaste.extractXtream(text);
+    if (parsed != null) {
+      setState(() => _applyParsed(parsed));
+    }
+  }
 
   @override
   void dispose() {
@@ -2122,7 +2325,17 @@ class _XtreamImportDialogState extends State<_XtreamImportDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('xtream-paste-credentials'),
+                onPressed: () => unawaited(_pasteCredentials()),
+                icon: const Icon(Icons.content_paste_rounded, size: 17),
+                label: const Text('Paste credentials'),
+              ),
+            ),
+            const SizedBox(height: 8),
             TextField(
               key: const Key('xtream-server-field'),
               controller: _serverController,
@@ -2131,6 +2344,12 @@ class _XtreamImportDialogState extends State<_XtreamImportDialog> {
               textInputAction: TextInputAction.next,
               autocorrect: false,
               enableSuggestions: false,
+              onChanged: (value) {
+                final parsed = SmartPaste.extractXtream(value);
+                if (parsed != null) {
+                  setState(() => _applyParsed(parsed));
+                }
+              },
               decoration: const InputDecoration(
                 labelText: 'Server address',
                 hintText: 'https://provider.example:443',

@@ -24,6 +24,10 @@ class PlaybackControlBar extends StatelessWidget {
     required this.onVolumeChanged,
     required this.onFitChanged,
     required this.onFullscreenChanged,
+    this.onPreviousChannel,
+    this.onNextChannel,
+    this.sidebarHidden = false,
+    this.onToggleSidebar,
     this.reconnecting = false,
     this.showStatus = true,
     super.key,
@@ -41,6 +45,10 @@ class PlaybackControlBar extends StatelessWidget {
   final ValueChanged<double>? onVolumeChanged;
   final VoidCallback onFitChanged;
   final VoidCallback onFullscreenChanged;
+  final VoidCallback? onPreviousChannel;
+  final VoidCallback? onNextChannel;
+  final bool sidebarHidden;
+  final VoidCallback? onToggleSidebar;
 
   /// The channel stopped after it played and is being reopened.
   final bool reconnecting;
@@ -84,6 +92,17 @@ class PlaybackControlBar extends StatelessWidget {
         ),
         child: Row(
           children: [
+            if (onPreviousChannel case final onPrev?)
+              IconButton(
+                key: const Key('control-prev-channel'),
+                tooltip: 'Previous channel',
+                onPressed: onPrev,
+                icon: const Icon(
+                  Icons.skip_previous_rounded,
+                  size: 20,
+                  color: KlipaColors.foregroundMuted,
+                ),
+              ),
             IconButton(
               tooltip: playing ? 'Pause' : 'Play',
               onPressed: onPlayPause,
@@ -92,6 +111,17 @@ class PlaybackControlBar extends StatelessWidget {
                 color: KlipaColors.foreground,
               ),
             ),
+            if (onNextChannel case final onNext?)
+              IconButton(
+                key: const Key('control-next-channel'),
+                tooltip: 'Next channel',
+                onPressed: onNext,
+                icon: const Icon(
+                  Icons.skip_next_rounded,
+                  size: 20,
+                  color: KlipaColors.foregroundMuted,
+                ),
+              ),
             if (showStatus) ...[
               const SizedBox(width: 6),
               Container(
@@ -149,6 +179,21 @@ class PlaybackControlBar extends StatelessWidget {
                 ),
               ),
             ),
+            if (!fullscreen && onToggleSidebar != null)
+              IconButton(
+                key: const Key('control-toggle-sidebar'),
+                tooltip: sidebarHidden
+                    ? 'Show channel list (B)'
+                    : 'Hide channel list (B)',
+                onPressed: onToggleSidebar,
+                icon: Icon(
+                  sidebarHidden
+                      ? Icons.view_sidebar_outlined
+                      : Icons.view_sidebar_rounded,
+                  size: 20,
+                  color: KlipaColors.foregroundMuted,
+                ),
+              ),
             IconButton(
               tooltip: fit == BoxFit.contain ? 'Fill video' : 'Fit video',
               onPressed: onFitChanged,
