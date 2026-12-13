@@ -193,156 +193,433 @@ class _Onboarding extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = DesktopStrings.of(ref);
-    return Stack(
+    final importCards = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Positioned(top: 14, right: 16, child: _LanguageMenuButton(ref: ref)),
-        Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(child: _BrandMark(size: 48)),
-                  const SizedBox(height: 14),
-                  Text(
-                    l10n.onboardingTitle,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.displaySmall,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.onboardingSubtitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: KlipaColors.foregroundDim,
-                      height: 1.45,
+        _OnboardingOptionCard(
+          key: const Key('add-xtream-login'),
+          icon: Icons.person_rounded,
+          accent: true,
+          title: l10n.account,
+          subtitle: l10n.accountHint,
+          onTap: actions.useXtreamLogin,
+        ),
+        const SizedBox(height: 10),
+        _OnboardingOptionCard(
+          key: const Key('add-playlist-url'),
+          icon: Icons.link_rounded,
+          title: l10n.m3uUrl,
+          subtitle: l10n.m3uUrlHint,
+          onTap: actions.addPlaylistUrl,
+          trailing: Tooltip(
+            message: l10n.paste,
+            child: Semantics(
+              button: true,
+              label: l10n.paste,
+              child: Material(
+                color: KlipaColors.tallyFill,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  key: const Key('paste-playlist-url'),
+                  customBorder: const CircleBorder(),
+                  onTap: actions.pastePlaylistUrl,
+                  child: const SizedBox.square(
+                    dimension: 40,
+                    child: Icon(
+                      Icons.content_paste_rounded,
+                      size: 19,
+                      color: KlipaColors.onTally,
                     ),
                   ),
-                  if (recoveryRequired) ...[
-                    const SizedBox(height: 14),
-                    Center(
-                      child: OutlinedButton.icon(
-                        key: const Key('recover-reset-app-data'),
-                        onPressed: onReset,
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        label: const Text('Reset app data'),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  _OnboardingOptionCard(
-                    key: const Key('add-xtream-login'),
-                    icon: Icons.person_rounded,
-                    accent: true,
-                    title: l10n.account,
-                    subtitle: l10n.accountHint,
-                    onTap: actions.useXtreamLogin,
-                  ),
-                  const SizedBox(height: 8),
-                  _OnboardingOptionCard(
-                    key: const Key('add-playlist-url'),
-                    icon: Icons.link_rounded,
-                    title: l10n.m3uUrl,
-                    subtitle: l10n.m3uUrlHint,
-                    onTap: actions.addPlaylistUrl,
-                    trailing: Tooltip(
-                      message: l10n.paste,
-                      child: Semantics(
-                        button: true,
-                        label: l10n.paste,
-                        child: Material(
-                          color: KlipaColors.tallyFill,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            key: const Key('paste-playlist-url'),
-                            customBorder: const CircleBorder(),
-                            onTap: actions.pastePlaylistUrl,
-                            child: const SizedBox.square(
-                              dimension: 40,
-                              child: Icon(
-                                Icons.content_paste_rounded,
-                                size: 19,
-                                color: KlipaColors.onTally,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _OnboardingOptionCard(
-                    key: const Key('open-local-playlist'),
-                    icon: Icons.description_rounded,
-                    title: l10n.file,
-                    subtitle: l10n.fileHint,
-                    onTap: actions.openLocalPlaylist,
-                  ),
-                  const SizedBox(height: 8),
-                  _OnboardingOptionCard(
-                    key: const Key('receive-from-phone'),
-                    icon: Icons.phonelink_rounded,
-                    title: l10n.receiveFromPhone,
-                    subtitle: l10n.receiveFromPhoneHint,
-                    onTap: actions.receiveFromPhone,
-                  ),
-                  const SizedBox(height: 8),
-                  _OnboardingOptionCard(
-                    key: const Key('open-klipa-connect-onboarding'),
-                    icon: Icons.sync_rounded,
-                    title: 'Klipa Connect',
-                    subtitle: l10n.connectHint,
-                    onTap: actions.openConnect,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.publicChannelsPrompt,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: KlipaColors.foregroundDim,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: OutlinedButton.icon(
-                      key: const Key('onboarding-public-channels'),
-                      onPressed: actions.openPublicChannels,
-                      icon: const Icon(Icons.public_rounded, size: 18),
-                      label: Text(l10n.publicChannels),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 15,
-                        color: KlipaColors.foregroundDim,
-                      ),
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          l10n.privacyFooter,
-                          style: const TextStyle(
-                            color: KlipaColors.foregroundDim,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+        const SizedBox(height: 10),
+        _OnboardingOptionCard(
+          key: const Key('open-local-playlist'),
+          icon: Icons.description_rounded,
+          title: l10n.file,
+          subtitle: l10n.fileHint,
+          onTap: actions.openLocalPlaylist,
+        ),
+        const SizedBox(height: 10),
+        _OnboardingOptionCard(
+          key: const Key('receive-from-phone'),
+          icon: Icons.phonelink_rounded,
+          title: l10n.receiveFromPhone,
+          subtitle: l10n.receiveFromPhoneHint,
+          onTap: actions.receiveFromPhone,
+        ),
+        const SizedBox(height: 18),
+        Text(
+          l10n.publicChannelsPrompt,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: KlipaColors.foregroundDim,
+            fontSize: 12,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: OutlinedButton.icon(
+            key: const Key('onboarding-public-channels'),
+            onPressed: actions.openPublicChannels,
+            icon: const Icon(Icons.public_rounded, size: 18),
+            label: Text(l10n.publicChannels),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.lock_outline_rounded,
+              size: 14,
+              color: KlipaColors.foregroundDim,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                l10n.privacyFooter,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: KlipaColors.foregroundDim,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final connectFeatureCard = _KlipaConnectFeatureCard(
+      key: const Key('open-klipa-connect-onboarding'),
+      e2eLabel: l10n.connectE2e,
+      subtitle: l10n.connectHint,
+      actionLabel: l10n.connectCardAction,
+      onTap: actions.openConnect,
+    );
+
+    return Stack(
+      children: [
+        // Subtle warm broadcast top ambient light matching Klipa's On Air studio feel.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.15, -1.1),
+                  radius: 1.15,
+                  colors: [
+                    KlipaColors.tally.withValues(alpha: 0.11),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(top: 16, right: 20, child: _LanguageMenuButton(ref: ref)),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 880;
+            return Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide ? 48 : 24,
+                  vertical: 24,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 980 : 480),
+                  child: wide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              flex: 11,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const _BrandMark(size: 52),
+                                  const SizedBox(height: 18),
+                                  Text(
+                                    l10n.onboardingTitle,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.displaySmall,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    l10n.onboardingSubtitle,
+                                    style: const TextStyle(
+                                      color: KlipaColors.foregroundDim,
+                                      fontSize: 14.5,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                  if (recoveryRequired) ...[
+                                    const SizedBox(height: 14),
+                                    OutlinedButton.icon(
+                                      key: const Key('recover-reset-app-data'),
+                                      onPressed: onReset,
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                      ),
+                                      label: const Text('Reset app data'),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 24),
+                                  connectFeatureCard,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 36),
+                            Expanded(flex: 10, child: importCards),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Center(child: _BrandMark(size: 48)),
+                            const SizedBox(height: 14),
+                            Text(
+                              l10n.onboardingTitle,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.displaySmall,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              l10n.onboardingSubtitle,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: KlipaColors.foregroundDim,
+                                height: 1.45,
+                              ),
+                            ),
+                            if (recoveryRequired) ...[
+                              const SizedBox(height: 14),
+                              Center(
+                                child: OutlinedButton.icon(
+                                  key: const Key('recover-reset-app-data'),
+                                  onPressed: onReset,
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                  ),
+                                  label: const Text('Reset app data'),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 18),
+                            importCards,
+                            const SizedBox(height: 14),
+                            connectFeatureCard,
+                          ],
+                        ),
+                ),
+              ),
+            );
+          },
+        ),
       ],
     );
   }
+}
+
+/// Signature Klipa Connect entry card shared visually across mobile, desktop,
+/// TV, and web: obsidian glass surface with a warm tally-orange hairline rim,
+/// explicit `E2E` badge, and one-click access to QR or recovery-code pairing
+/// without making any network calls at startup.
+class _KlipaConnectFeatureCard extends StatelessWidget {
+  const _KlipaConnectFeatureCard({
+    super.key,
+    required this.e2eLabel,
+    required this.subtitle,
+    required this.actionLabel,
+    required this.onTap,
+  });
+
+  final String e2eLabel;
+  final String subtitle;
+  final String actionLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    borderRadius: BorderRadius.circular(18),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      hoverColor: KlipaColors.tally.withValues(alpha: 0.07),
+      child: Ink(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              KlipaColors.tally.withValues(alpha: 0.10),
+              KlipaColors.inkRaised,
+              KlipaColors.inkRaised,
+            ],
+            stops: const [0.0, 0.45, 1.0],
+          ),
+          border: Border.all(color: KlipaColors.tally.withValues(alpha: 0.45)),
+          boxShadow: [
+            BoxShadow(
+              color: KlipaColors.tally.withValues(alpha: 0.12),
+              blurRadius: 28,
+              spreadRadius: -14,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: KlipaColors.tally.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: KlipaColors.tally.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.qr_code_2_rounded,
+                      size: 22,
+                      color: KlipaColors.tally,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Text(
+                              'Klipa Connect',
+                              style: TextStyle(
+                                color: KlipaColors.foreground,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: KlipaColors.tally.withValues(
+                                  alpha: 0.14,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: KlipaColors.tally.withValues(
+                                    alpha: 0.4,
+                                  ),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lock_rounded,
+                                    size: 10,
+                                    color: KlipaColors.tally,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'E2E',
+                                    style: TextStyle(
+                                      color: KlipaColors.tally,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          e2eLabel,
+                          style: const TextStyle(
+                            color: KlipaColors.foregroundDim,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: KlipaColors.foregroundMuted,
+                  fontSize: 13.5,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: KlipaColors.inkSurface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: KlipaColors.tally.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          actionLabel,
+                          style: const TextStyle(
+                            color: KlipaColors.foreground,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 16,
+                          color: KlipaColors.tally,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _OnboardingOptionCard extends StatelessWidget {

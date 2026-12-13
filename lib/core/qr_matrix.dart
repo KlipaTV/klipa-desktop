@@ -1,16 +1,21 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Pure-Dart ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M,
-/// Versions 1–10) with zero external dependencies.
+enum QrEccLevel { medium, high }
+
+/// Pure-Dart ISO/IEC 18004 QR Code encoder (Byte mode, ECC Levels M & H,
+/// Versions 1–12) with zero external dependencies.
 ///
-/// Supports UTF-8 payloads up to 213 bytes — comfortably covering Klipa
-/// Connect's zero-knowledge pairing URLs (`~84` bytes, Version 5, 37×37).
+/// Supports UTF-8 payloads up to 213 bytes at ECC Level M (Version 10) and up
+/// to 155 bytes at ECC Level H (Version 12) — comfortably covering Klipa
+/// Connect's zero-knowledge pairing URLs (`~84` bytes, Version 8 at ECC-H)
+/// with 30% recovery headroom for the centered Klipa logo mark.
 final class QrMatrix {
   QrMatrix._({
     required this.version,
     required this.size,
     required this.maskPattern,
+    required this.eccLevel,
     required Uint8List modules,
   }) : _modules = modules;
 
@@ -20,6 +25,7 @@ final class QrMatrix {
   final int version;
   final int size;
   final int maskPattern;
+  final QrEccLevel eccLevel;
   final Uint8List _modules;
 
   /// Returns `true` when the module at ([row], [col]) is dark.
@@ -36,17 +42,31 @@ final class QrMatrix {
     return QrMatrix.encodeBytes(Uint8List.fromList(bytes));
   }
 
-  /// Encodes raw [data] bytes as a QR matrix using Byte mode and ECC Level M.
-  factory QrMatrix.encodeBytes(Uint8List data) {
-    if (data.length > maxPayloadBytes) {
+  /// Encodes UTF-8 [text] as a QR matrix using Byte mode and ECC Level H (30%
+  /// recovery), suitable for branded QR codes with a centered logo mark.
+  factory QrMatrix.encodeHigh(String text) {
+    final bytes = utf8.encode(text);
+    return QrMatrix.encodeBytes(
+      Uint8List.fromList(bytes),
+      eccLevel: QrEccLevel.high,
+    );
+  }
+
+  /// Encodes raw [data] bytes as a QR matrix using Byte mode.
+  factory QrMatrix.encodeBytes(
+    Uint8List data, {
+    QrEccLevel eccLevel = QrEccLevel.medium,
+  }) {
+    final specs = eccLevel == QrEccLevel.high ? _versionSpecsH : _versionSpecs;
+    final maxCap = specs.last.maxByteCapacity;
+    if (data.length > maxCap) {
       throw ArgumentError.value(
         data.length,
         'data',
-        'Payload exceeds Version $maxVersion Byte-mode ECC-M capacity '
-            '($maxPayloadBytes bytes)',
+        'Payload exceeds Byte-mode capacity ($maxCap bytes)',
       );
     }
-    final spec = _selectVersion(data.length);
+    final spec = _selectVersion(data.length, specs);
     final codewords = _buildInterleavedCodewords(spec, data);
     final size = 17 + 4 * spec.version;
 
@@ -69,7 +89,7 @@ final class QrMatrix {
           }
         }
       }
-      _writeFormatInfo(size, mask, candidate);
+      _writeFormatInfo(size, mask, eccLevel, candidate);
       if (spec.version >= 7) {
         _writeVersionInfo(spec.version, size, candidate);
       }
@@ -85,6 +105,7 @@ final class QrMatrix {
       version: spec.version,
       size: size,
       maskPattern: bestMask,
+      eccLevel: eccLevel,
       modules: bestModules!,
     );
   }
@@ -186,7 +207,97 @@ const _versionSpecs = <_VersionSpec>[
   ),
 ];
 
-/// ISO/IEC 18004 Annex E alignment pattern center coordinates for Versions 1–10.
+/// ISO/IEC 18004 Table 9 RS block parameters for ECC Level H, Versions 1–12.
+const _versionSpecsH = <_VersionSpec>[
+  _VersionSpec(
+    version: 1,
+    ecPerBlock: 17,
+    group1Blocks: 1,
+    group1DataCodewords: 9,
+  ),
+  _VersionSpec(
+    version: 2,
+    ecPerBlock: 28,
+    group1Blocks: 1,
+    group1DataCodewords: 16,
+  ),
+  _VersionSpec(
+    version: 3,
+    ecPerBlock: 22,
+    group1Blocks: 2,
+    group1DataCodewords: 13,
+  ),
+  _VersionSpec(
+    version: 4,
+    ecPerBlock: 16,
+    group1Blocks: 4,
+    group1DataCodewords: 9,
+  ),
+  _VersionSpec(
+    version: 5,
+    ecPerBlock: 22,
+    group1Blocks: 2,
+    group1DataCodewords: 11,
+    group2Blocks: 2,
+    group2DataCodewords: 12,
+  ),
+  _VersionSpec(
+    version: 6,
+    ecPerBlock: 28,
+    group1Blocks: 4,
+    group1DataCodewords: 15,
+  ),
+  _VersionSpec(
+    version: 7,
+    ecPerBlock: 26,
+    group1Blocks: 4,
+    group1DataCodewords: 13,
+    group2Blocks: 1,
+    group2DataCodewords: 14,
+  ),
+  _VersionSpec(
+    version: 8,
+    ecPerBlock: 26,
+    group1Blocks: 4,
+    group1DataCodewords: 14,
+    group2Blocks: 2,
+    group2DataCodewords: 15,
+  ),
+  _VersionSpec(
+    version: 9,
+    ecPerBlock: 24,
+    group1Blocks: 4,
+    group1DataCodewords: 12,
+    group2Blocks: 4,
+    group2DataCodewords: 13,
+  ),
+  _VersionSpec(
+    version: 10,
+    ecPerBlock: 28,
+    group1Blocks: 6,
+    group1DataCodewords: 15,
+    group2Blocks: 2,
+    group2DataCodewords: 16,
+  ),
+  _VersionSpec(
+    version: 11,
+    ecPerBlock: 24,
+    group1Blocks: 3,
+    group1DataCodewords: 12,
+    group2Blocks: 8,
+    group2DataCodewords: 13,
+  ),
+  _VersionSpec(
+    version: 12,
+    ecPerBlock: 28,
+    group1Blocks: 7,
+    group1DataCodewords: 14,
+    group2Blocks: 4,
+    group2DataCodewords: 15,
+  ),
+];
+
+/// ISO/IEC 18004 Annex E alignment pattern center coordinates for Versions 1–12.
 const _alignmentCenters = <List<int>>[
   [], // Version 1
   [6, 18], // Version 2
@@ -198,10 +309,12 @@ const _alignmentCenters = <List<int>>[
   [6, 24, 42], // Version 8
   [6, 26, 46], // Version 9
   [6, 28, 50], // Version 10
+  [6, 30, 54], // Version 11
+  [6, 32, 58], // Version 12
 ];
 
-_VersionSpec _selectVersion(int byteLength) {
-  for (final spec in _versionSpecs) {
+_VersionSpec _selectVersion(int byteLength, List<_VersionSpec> specs) {
+  for (final spec in specs) {
     if (byteLength <= spec.maxByteCapacity) {
       return spec;
     }
@@ -523,9 +636,15 @@ bool _maskBit(int mask, int r, int c) => switch (mask) {
   _ => false,
 };
 
-void _writeFormatInfo(int size, int mask, Uint8List modules) {
-  // ECC Level M indicator is 00 (ISO/IEC 18004 Table 12).
-  final data = mask & 0x07;
+void _writeFormatInfo(
+  int size,
+  int mask,
+  QrEccLevel eccLevel,
+  Uint8List modules,
+) {
+  // ISO/IEC 18004 Table 12: ECC Level M = 00 (0), ECC Level H = 10 (2).
+  final eccIndicator = eccLevel == QrEccLevel.high ? 0x02 : 0x00;
+  final data = (eccIndicator << 3) | (mask & 0x07);
   var rem = data << 10;
   for (var bit = 14; bit >= 10; bit--) {
     if ((rem & (1 << bit)) != 0) {

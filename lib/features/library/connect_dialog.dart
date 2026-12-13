@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_theme.dart';
+import '../../app/desktop_l10n.dart';
 import '../../data/connect_pair_service.dart';
 import 'connect_controller.dart';
 import 'library_controller.dart';
@@ -71,11 +72,45 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
     return PopScope(
       canPop: !connect.isBusy,
       child: AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.sync_rounded, size: 22),
-            SizedBox(width: 10),
-            Text('Klipa Connect'),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                'assets/branding/logo_mark.png',
+                width: 26,
+                height: 26,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('Klipa Connect'),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: KlipaColors.tally.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: KlipaColors.tally.withValues(alpha: 0.4),
+                ),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock_rounded, size: 10, color: KlipaColors.tally),
+                  SizedBox(width: 4),
+                  Text(
+                    'E2E',
+                    style: TextStyle(
+                      color: KlipaColors.tally,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         scrollable: true,
@@ -303,16 +338,16 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
       ),
       const SizedBox(height: 14),
       SegmentedButton<_SetupMode>(
-        segments: const [
+        segments: [
           ButtonSegment(
             value: _SetupMode.join,
-            label: Text('Join household'),
-            icon: Icon(Icons.login_rounded, size: 17),
+            label: Text(DesktopStrings.of(ref).connectLinkDevice),
+            icon: const Icon(Icons.qr_code_2_rounded, size: 17),
           ),
           ButtonSegment(
             value: _SetupMode.create,
-            label: Text('Create household'),
-            icon: Icon(Icons.add_circle_outline_rounded, size: 17),
+            label: Text(DesktopStrings.of(ref).connectStartSync),
+            icon: const Icon(Icons.sync_rounded, size: 17),
           ),
         ],
         selected: {_mode},

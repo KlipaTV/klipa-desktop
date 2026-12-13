@@ -659,7 +659,7 @@ final class ConnectPairService {
         slot.code,
         pairingKey,
       ).toString();
-      final qrMatrix = QrMatrix.encode(qrUri);
+      final qrMatrix = QrMatrix.encodeHigh(qrUri);
       final session = ConnectPairSession._(
         code: slot.code,
         qrUri: qrUri,

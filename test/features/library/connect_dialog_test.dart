@@ -78,8 +78,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(relay.requests, 0);
 
-      // Switch to Create household and create.
-      await tester.tap(find.text('Create household'));
+      // Switch to Start syncing and create.
+      await tester.tap(find.text('Start syncing'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('connect-create-submit')));
       await tester.pumpAndSettle();
@@ -265,7 +265,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('open-klipa-connect-onboarding')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create household'));
+    await tester.tap(find.text('Start syncing'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('connect-create-submit')));
     await tester.pumpAndSettle();

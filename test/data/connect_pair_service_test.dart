@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:klipa_player_windows/core/qr_matrix.dart';
 import 'package:klipa_player_windows/data/connect_crypto.dart';
 import 'package:klipa_player_windows/data/connect_pair_service.dart';
 
@@ -197,7 +198,8 @@ void main() {
         final session = await service.startSession();
         expect(capturedRequireHeader, '1');
         expect(session.code, '123-456');
-        expect(session.qrMatrix.version, 5);
+        expect(session.qrMatrix.version, 8);
+        expect(session.qrMatrix.eccLevel, QrEccLevel.high);
 
         final waitFuture = session.waitForPayload();
 

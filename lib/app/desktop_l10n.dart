@@ -219,17 +219,73 @@ class DesktopStrings {
   });
 
   String get connectHint => _t(const {
-    'en': 'Sync encrypted library across devices',
-    'es': 'Sincroniza tu biblioteca cifrada entre dispositivos',
-    'pt': 'Sincronize sua biblioteca criptografada entre dispositivos',
+    'en': 'Bring your encrypted library from another device',
+    'es': 'Trae tus canales cifrados desde otro dispositivo',
+    'pt': 'Traga sua biblioteca criptografada de outro dispositivo',
     'fr': 'Synchronisez votre bibliothèque chiffrée entre appareils',
-    'de': 'Verschlüsselte Mediathek geräteübergreifend synchronisieren',
-    'it': 'Sincronizza la libreria cifrata tra dispositivi',
-    'eu': 'Sinkronizatu zifratutako liburutegia gailuen artean',
-    'pl': 'Synchronizuj zaszyfrowaną bibliotekę między urządzeniami',
-    'tr': 'Şifreli kütüphaneyi cihazlar arasında eşitle',
-    'ar': 'زامن مكتبتك المشفّرة بين الأجهزة',
-    'zh': '跨设备端到端加密同步媒体库',
+    'de': 'Hole deine verschlüsselte Mediathek von einem anderen Gerät',
+    'it': 'Porta la tua libreria cifrata da un altro dispositivo',
+    'eu': 'Ekarri zure kanal zifratuak beste gailu batetik',
+    'pl': 'Przenieś zaszyfrowaną bibliotekę z innego urządzenia',
+    'tr': 'Şifreli kitaplığını başka bir cihazdan getir',
+    'ar': 'أحضر قنواتك المشفّرة من جهاز آخر',
+    'zh': '从其他设备同步你的加密频道库',
+  });
+
+  String get connectE2e => _t(const {
+    'en': 'End-to-end encrypted',
+    'es': 'Cifrado de extremo a extremo',
+    'pt': 'Criptografia de ponta a ponta',
+    'fr': 'Chiffrement de bout en bout',
+    'de': 'Ende-zu-Ende-verschlüsselt',
+    'it': 'Crittografia end-to-end',
+    'eu': 'Muturretik muturrera zifratua',
+    'pl': 'Szyfrowanie end-to-end',
+    'tr': 'Uçtan uca şifreli',
+    'ar': 'تشفير من طرف إلى طرف',
+    'zh': '端到端加密',
+  });
+
+  String get connectCardAction => _t(const {
+    'en': 'Pair with QR or code',
+    'es': 'Vincular con QR o código',
+    'pt': 'Parear com QR ou código',
+    'fr': 'Associer par QR ou code',
+    'de': 'Per QR oder Code koppeln',
+    'it': 'Abbina con QR o codice',
+    'eu': 'Lotu QR edo kodearekin',
+    'pl': 'Sparuj kodem QR lub kluczem',
+    'tr': 'QR veya kodla eşleştir',
+    'ar': 'اقتران عبر QR أو رمز',
+    'zh': '使用二维码或恢复码配对',
+  });
+
+  String get connectLinkDevice => _t(const {
+    'en': 'Link a device',
+    'es': 'Vincular dispositivo',
+    'pt': 'Vincular dispositivo',
+    'fr': 'Associer un appareil',
+    'de': 'Gerät koppeln',
+    'it': 'Abbina dispositivo',
+    'eu': 'Lotu gailu bat',
+    'pl': 'Połącz urządzenie',
+    'tr': 'Cihaz bağla',
+    'ar': 'ربط جهاز',
+    'zh': '关联设备',
+  });
+
+  String get connectStartSync => _t(const {
+    'en': 'Start syncing',
+    'es': 'Activar sincronización',
+    'pt': 'Ativar sincronização',
+    'fr': 'Activer la synchro',
+    'de': 'Sync starten',
+    'it': 'Attiva sincronizzazione',
+    'eu': 'Aktibatu sinkronizazioa',
+    'pl': 'Włącz synchronizację',
+    'tr': 'Eşitlemeyi başlat',
+    'ar': 'تفعيل المزامنة',
+    'zh': '开启同步',
   });
 
   String get publicChannels => _t(const {
