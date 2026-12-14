@@ -1,1 +1,1 @@
-Redesigned two-column onboarding with the new Klipa Connect card, branded high-resilience QR pairing, and clearer device-sync wording. Full interface localization in 11 languages (including right-to-left Arabic), smart playlist paste for M3U and Xtream logins, an opt-in Public channels picker, one-click sync, Theatre mode (B), and previous/next channel controls.
+Living broadcast home stage with a cinema hero card, 3x2 live favorites grid, programme artwork from XMLTV guides, a refined library shell and channel rows, and the Klipa Connect E2E sync card.

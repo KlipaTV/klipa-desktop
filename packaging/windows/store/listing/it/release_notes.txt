@@ -1,1 +1,1 @@
-Nuova schermata iniziale a due colonne con la scheda Klipa Connect, codice QR con marchio ad alta leggibilità e testi di sincronizzazione più chiari. Interfaccia completa in 11 lingue (incluso arabo RTL), incolla intelligente per link M3U e account Xtream, selettore opzionale di canali pubblici, sincronizzazione in un clic, modalità Teatro (B) e controlli canale precedente/successivo.
+Nuova schermata iniziale con hero cinema in diretta, griglia 3x2 dei preferiti, immagini dei programmi dalle guide XMLTV, libreria e righe canali perfezionate e scheda Klipa Connect E2E.

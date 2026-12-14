@@ -1,1 +1,1 @@
-Bi zutabeko hasiera-pantaila berritua Klipa Connect txartelarekin, erresistentzia handiko QR kode berriarekin eta sinkronizazio-testu argiagoekin. Interfaze osoa 11 hizkuntzatan (arabiera RTL barne), itsatsi adimenduna M3U esteketarako eta Xtream kontuetarako, kanal publikoen aukerazko hautatzailea, klik bakarreko sinkronizazioa, Antzoki modua (B) eta aurreko/hurrengo kanalaren kontrolak.
+Zuzeneko hasierako pantaila berritua zinema-goiburuarekin, 3x2 gogokoen sareta, XMLTV gidetako saioen irudiak, liburutegi eta kanal-lerro finagoak eta Klipa Connect E2E txartela.

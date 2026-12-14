@@ -1,1 +1,1 @@
-Novo ecrã inicial em duas colunas com o cartão Klipa Connect, código QR de marca de alta resistência e textos de sincronização mais claros. Interface completa em 11 idiomas (incluindo árabe RTL), colagem inteligente para links M3U e contas Xtream, seletor opcional de canais públicos, sincronização num clique, modo Teatro (B) e controlos de canal anterior/seguinte.
+Novo ecrã inicial com destaque de cinema em direto, grelha 3x2 de favoritos, imagens de programas a partir de guias XMLTV, biblioteca e linhas de canais aperfeiçoadas e cartão Klipa Connect E2E.

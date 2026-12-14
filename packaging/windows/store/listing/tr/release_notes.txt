@@ -1,1 +1,1 @@
-Yeni Klipa Connect kartı, yüksek dayanımlı markalı QR kodu ve daha net eşitleme metinleriyle yenilenen iki sütunlu başlangıç ekranı. 11 dilde tam arayüz (sağdan sola Arapça dahil), M3U bağlantıları ve Xtream hesapları için akıllı yapıştırma, isteğe bağlı herkese açık kanallar seçicisi, tek tıkla eşitleme, Sinema modu (B) ve önceki/sonraki kanal kontrolleri.
+Canlı sinema üst kartı, 3x2 favoriler ızgarası, XMLTV rehberlerinden program görselleri, yenilenen kitaplık ve kanal satırları ile Klipa Connect E2E eşitleme kartı.

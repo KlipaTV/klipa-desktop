@@ -1,1 +1,1 @@
-Odświeżony dwukolumnowy ekran startowy z kartą Klipa Connect, odpornym kodem QR z logo i jaśniejszymi komunikatami synchronizacji. Pełny interfejs w 11 językach (w tym arabski RTL), inteligentne wklejanie linków M3U i danych Xtream, opcjonalny wybór kanałów publicznych, synchronizacja jednym kliknięciem, tryb Kinowy (B) oraz przyciski poprzedniego i następnego kanału.
+Nowy ekran główny z kartą kinową na żywo, siatką 3x2 ulubionych, grafikami programów z przewodników XMLTV, dopracowaną biblioteką i wierszami kanałów oraz kartą synchronizacji Klipa Connect E2E.
