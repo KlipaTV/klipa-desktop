@@ -679,4 +679,102 @@ class DesktopStrings {
     'ar': 'إعادة الاتصال…',
     'zh': '正在重新连接…',
   });
+
+  String get continueWatching => _t(const {
+    'en': 'Continue watching',
+    'es': 'Seguir viendo',
+    'pt': 'Continuar assistindo',
+    'fr': 'Reprendre la lecture',
+    'de': 'Weitersehen',
+    'it': 'Continua a guardare',
+    'eu': 'Jarraitu ikusten',
+    'pl': 'Oglądaj dalej',
+    'tr': 'İzlemeye devam et',
+    'ar': 'متابعة المشاهدة',
+    'zh': '继续观看',
+  });
+
+  String get quickPick => _t(const {
+    'en': 'Quick tune',
+    'es': 'Acceso rápido',
+    'pt': 'Acesso rápido',
+    'fr': 'Accès rapide',
+    'de': 'Schnellwahl',
+    'it': 'Accesso rapido',
+    'eu': 'Sarbide azkarra',
+    'pl': 'Szybki wybór',
+    'tr': 'Hızlı erişim',
+    'ar': 'وصول سريع',
+    'zh': '快速切换',
+  });
+
+  String get shortcutPlayPause => _t(const {
+    'en': 'Play/Pause',
+    'es': 'Pausa',
+    'pt': 'Pausa',
+    'fr': 'Pause',
+    'de': 'Pause',
+    'it': 'Pausa',
+    'eu': 'Pausatu',
+    'pl': 'Pauza',
+    'tr': 'Oynat',
+    'ar': 'تشغيل',
+    'zh': '播放',
+  });
+
+  String get shortcutFullscreen => _t(const {
+    'en': 'Fullscreen',
+    'es': 'Pantalla',
+    'pt': 'Tela cheia',
+    'fr': 'Plein écran',
+    'de': 'Vollbild',
+    'it': 'Schermo intero',
+    'eu': 'Pantaila osoa',
+    'pl': 'Pełny ekran',
+    'tr': 'Tam ekran',
+    'ar': 'ملء الشاشة',
+    'zh': '全屏',
+  });
+
+  String get shortcutSidebar => _t(const {
+    'en': 'Panel',
+    'es': 'Panel',
+    'pt': 'Painel',
+    'fr': 'Panneau',
+    'de': 'Leiste',
+    'it': 'Pannello',
+    'eu': 'Panela',
+    'pl': 'Panel',
+    'tr': 'Panel',
+    'ar': 'القائمة',
+    'zh': '侧栏',
+  });
+
+  String get shortcutZap => _t(const {
+    'en': 'Zap',
+    'es': 'Cambiar',
+    'pt': 'Trocar',
+    'fr': 'Zapper',
+    'de': 'Zappen',
+    'it': 'Cambia',
+    'eu': 'Aldatu',
+    'pl': 'Przełącz',
+    'tr': 'Değiştir',
+    'ar': 'تنقّل',
+    'zh': '换台',
+  });
+
+  String get shortcutSearch => _t(const {
+    'en': 'Search',
+    'es': 'Buscar',
+    'pt': 'Buscar',
+    'fr': 'Rechercher',
+    'de': 'Suchen',
+    'it': 'Cerca',
+    'eu': 'Bilatu',
+    'pl': 'Szukaj',
+    'tr': 'Ara',
+    'ar': 'بحث',
+    'zh': '搜索',
+  });
 }

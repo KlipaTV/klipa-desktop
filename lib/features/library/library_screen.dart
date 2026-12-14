@@ -830,60 +830,97 @@ class _DesktopLibrary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = DesktopStrings(ref.watch(desktopLocaleProvider));
+    final resume = state.resumeChannel;
     return LayoutBuilder(
       builder: (context, constraints) {
         final expandedSources = constraints.maxWidth >= 1100;
         final compact = constraints.maxWidth < 980;
         final showPanels = !fullscreen && !sidebarHidden;
-        return Row(
-          children: [
-            if (showPanels) ...[
-              _SourceRail(
-                state: state,
-                connectState: connectState,
-                controller: controller,
-                actions: actions,
-                expanded: expandedSources,
-                onRenameSource: onRenameSource,
-                onRefreshSource: onRefreshSource,
-                onDeleteSource: onDeleteSource,
-                onSyncNow: onSyncNow,
-              ),
-              SizedBox(
-                width: compact ? 280 : 340,
-                child: _ChannelBrowser(
-                  state: state,
-                  controller: controller,
-                  searchFocus: searchFocus,
-                  showSourceFilter: !expandedSources,
-                  onRenameSource: onRenameSource,
-                  onRefreshSource: onRefreshSource,
-                  onDeleteSource: onDeleteSource,
+        return ColoredBox(
+          color: KlipaColors.ink,
+          child: Padding(
+            padding: fullscreen ? EdgeInsets.zero : const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                if (showPanels) ...[
+                  _ShellPanel(
+                    child: _SourceRail(
+                      state: state,
+                      connectState: connectState,
+                      controller: controller,
+                      actions: actions,
+                      expanded: expandedSources,
+                      onRenameSource: onRenameSource,
+                      onRefreshSource: onRefreshSource,
+                      onDeleteSource: onDeleteSource,
+                      onSyncNow: onSyncNow,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _ShellPanel(
+                    child: SizedBox(
+                      width: compact ? 276 : 332,
+                      child: _ChannelBrowser(
+                        state: state,
+                        controller: controller,
+                        searchFocus: searchFocus,
+                        showSourceFilter: !expandedSources,
+                        onRenameSource: onRenameSource,
+                        onRefreshSource: onRefreshSource,
+                        onDeleteSource: onDeleteSource,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: _ShellPanel(
+                    rounded: !fullscreen,
+                    child: PlayerPane(
+                      channel: state.selectedChannel,
+                      resumeChannel: resume,
+                      strings: s,
+                      onResume: resume == null
+                          ? null
+                          : () => controller.select(resume),
+                      controller: playerController,
+                      onFullscreenChanged: onFullscreenChanged,
+                      sidebarHidden: sidebarHidden,
+                      onToggleSidebar: onToggleSidebar,
+                      onPreviousChannel: () => controller.selectAdjacent(-1),
+                      onNextChannel: () => controller.selectAdjacent(1),
+                    ),
+                  ),
                 ),
-              ),
-              const VerticalDivider(width: 1),
-            ],
-            Expanded(
-              child: PlayerPane(
-                channel: state.selectedChannel,
-                resumeChannel: state.resumeChannel,
-                strings: s,
-                onResume: state.resumeChannel == null
-                    ? null
-                    : () => controller.select(state.resumeChannel!),
-                controller: playerController,
-                onFullscreenChanged: onFullscreenChanged,
-                sidebarHidden: sidebarHidden,
-                onToggleSidebar: onToggleSidebar,
-                onPreviousChannel: () => controller.selectAdjacent(-1),
-                onNextChannel: () => controller.selectAdjacent(1),
-              ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
   }
+}
+
+/// Elevated rounded panel surface giving the desktop shell calm spatial
+/// separation without harsh full-height grid dividers.
+class _ShellPanel extends StatelessWidget {
+  const _ShellPanel({required this.child, this.rounded = true});
+
+  final Widget child;
+  final bool rounded;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: KlipaColors.inkRaised,
+      borderRadius: rounded ? BorderRadius.circular(14) : BorderRadius.zero,
+      border: rounded ? Border.all(color: KlipaColors.border) : null,
+    ),
+    child: ClipRRect(
+      borderRadius: rounded ? BorderRadius.circular(13) : BorderRadius.zero,
+      child: child,
+    ),
+  );
 }
 
 class _SourceRail extends ConsumerWidget {
@@ -1872,109 +1909,168 @@ class _ChannelTile extends StatelessWidget {
   final VoidCallback onToggleFavorite;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    child: Material(
-      color: selected ? KlipaColors.inkHover : Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KlipaRadius.control),
-        side: BorderSide(
-          color: selected ? KlipaColors.borderStrong : Colors.transparent,
+  Widget build(BuildContext context) {
+    final current = schedule?.current;
+    double? progress;
+    if (current != null) {
+      final total = current.endUtc.difference(current.startUtc).inSeconds;
+      if (total > 0) {
+        final elapsed = DateTime.now()
+            .toUtc()
+            .difference(current.startUtc)
+            .inSeconds;
+        progress = (elapsed / total).clamp(0.0, 1.0);
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: Material(
+        color: selected ? KlipaColors.inkSurface : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KlipaRadius.control),
+          side: BorderSide(
+            color: selected
+                ? KlipaColors.tally.withValues(alpha: 0.36)
+                : Colors.transparent,
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(KlipaRadius.control),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? KlipaColors.foreground.withValues(alpha: 0.14)
-                      : KlipaColors.inkRaised,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: KlipaColors.border),
-                ),
-                child: Text(
-                  channel.name.characters.first.toUpperCase(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      channel.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: selected
-                            ? KlipaColors.foreground
-                            : KlipaColors.foregroundMuted,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          hoverColor: KlipaColors.inkHover.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(KlipaRadius.control),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? KlipaColors.tally.withValues(alpha: 0.14)
+                        : KlipaColors.inkSurface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: selected
+                          ? KlipaColors.tally.withValues(alpha: 0.40)
+                          : KlipaColors.border,
                     ),
-                    if (schedule?.current?.title ?? channel.group
-                        case final subtitle?) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: KlipaColors.foregroundDim,
-                          fontSize: 10,
-                          letterSpacing: schedule?.current == null ? 0.5 : 0,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Semantics(
-                button: true,
-                toggled: favorite,
-                label: favorite
-                    ? 'Remove ${channel.name} from favorites'
-                    : 'Add ${channel.name} to favorites',
-                child: IconButton(
-                  key: Key('favorite-${channel.sourceId}-${channel.id}'),
-                  tooltip: favorite
-                      ? 'Remove from favorites'
-                      : 'Add to favorites',
-                  onPressed: onToggleFavorite,
-                  icon: Icon(
-                    favorite ? Icons.star_rounded : Icons.star_border_rounded,
-                    color: favorite
-                        ? KlipaColors.foreground
-                        : KlipaColors.foregroundDim,
-                    size: 19,
+                  ),
+                  child: Text(
+                    channel.name.characters.first.toUpperCase(),
+                    style: TextStyle(
+                      color: selected
+                          ? KlipaColors.tally
+                          : KlipaColors.foreground,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-              if (selected)
-                const Icon(
-                  Icons.graphic_eq_rounded,
-                  color: KlipaColors.tally,
-                  size: 18,
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (selected) ...[
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: KlipaColors.tally,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: Text(
+                              channel.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: selected
+                                    ? KlipaColors.foreground
+                                    : KlipaColors.foregroundMuted,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (current?.title ?? channel.group
+                          case final subtitle?) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: KlipaColors.foregroundDim,
+                            fontSize: 10.5,
+                            letterSpacing: current == null ? 0.4 : 0,
+                          ),
+                        ),
+                      ],
+                      if (progress case final fraction?) ...[
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: SizedBox(
+                            height: 2.5,
+                            child: LinearProgressIndicator(
+                              value: fraction,
+                              backgroundColor: KlipaColors.border,
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                KlipaColors.tally,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-            ],
+                Semantics(
+                  button: true,
+                  toggled: favorite,
+                  label: favorite
+                      ? 'Remove ${channel.name} from favorites'
+                      : 'Add ${channel.name} to favorites',
+                  child: IconButton(
+                    key: Key('favorite-${channel.sourceId}-${channel.id}'),
+                    tooltip: favorite
+                        ? 'Remove from favorites'
+                        : 'Add to favorites',
+                    onPressed: onToggleFavorite,
+                    icon: Icon(
+                      favorite ? Icons.star_rounded : Icons.star_border_rounded,
+                      color: favorite
+                          ? KlipaColors.tally
+                          : KlipaColors.foregroundDim,
+                      size: 19,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  const Icon(
+                    Icons.graphic_eq_rounded,
+                    color: KlipaColors.tally,
+                    size: 18,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _OperationOverlay extends StatelessWidget {
