@@ -91,7 +91,7 @@ class StoredChannelSecret {
 class EncryptedLibraryDatabase {
   EncryptedLibraryDatabase._(this._database);
 
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
   static const int maxSources = 20;
   static const int maxChannelsPerSource = 100000;
   static const int maxProgrammesPerSource = 500000;
@@ -224,6 +224,8 @@ class EncryptedLibraryDatabase {
             _migrateV3ToV4(database);
           case 4:
             _migrateV4ToV5(database);
+          case 5:
+            _migrateV5ToV6(database);
           default:
             throw LibraryMigrationException(
               'No migration exists from schema version $lockedVersion.',
@@ -405,6 +407,16 @@ class EncryptedLibraryDatabase {
         envelope BLOB NOT NULL
       ) WITHOUT ROWID
     ''');
+  }
+
+  static void _migrateV5ToV6(Database database) {
+    final columns = database
+        .select('PRAGMA table_info(programmes)')
+        .map((row) => row['name'] as String)
+        .toSet();
+    if (!columns.contains('artwork_url')) {
+      database.execute('ALTER TABLE programmes ADD COLUMN artwork_url TEXT');
+    }
   }
 
   int get currentSchemaVersion {
@@ -701,12 +713,14 @@ class EncryptedLibraryDatabase {
       ]);
       final insert = _database.prepare('''
         INSERT INTO programmes (
-          source_id, guide_id, start_utc, end_utc, title, description
-        ) VALUES (?, ?, ?, ?, ?, ?)
+          source_id, guide_id, start_utc, end_utc, title, description,
+          artwork_url
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(source_id, guide_id, start_utc) DO UPDATE SET
           end_utc = excluded.end_utc,
           title = excluded.title,
-          description = excluded.description
+          description = excluded.description,
+          artwork_url = excluded.artwork_url
       ''');
       try {
         var count = 0;
@@ -725,6 +739,7 @@ class EncryptedLibraryDatabase {
             programme.endUtc.toUtc().toIso8601String(),
             programme.title,
             programme.description,
+            programme.artworkUrl,
           ]);
         }
       } finally {
@@ -776,6 +791,7 @@ class EncryptedLibraryDatabase {
             p.end_utc,
             p.title,
             p.description,
+            p.artwork_url,
             CASE WHEN p.start_utc <= ? AND p.end_utc > ? THEN 0 ELSE 1 END
               AS schedule_slot
           FROM channels c
@@ -792,7 +808,7 @@ class EncryptedLibraryDatabase {
           FROM candidates
         )
         SELECT source_id, channel_id, guide_id, start_utc, end_utc,
-          title, description, schedule_slot
+          title, description, artwork_url, schedule_slot
         FROM ranked
         WHERE schedule_rank = 1
         ORDER BY source_id, channel_id, schedule_slot
@@ -848,6 +864,7 @@ class EncryptedLibraryDatabase {
     startUtc: DateTime.parse(row['start_utc'] as String).toUtc(),
     endUtc: DateTime.parse(row['end_utc'] as String).toUtc(),
     description: row['description'] as String?,
+    artworkUrl: row['artwork_url'] as String?,
   );
 
   Set<ChannelIdentity> loadFavoriteChannels() {

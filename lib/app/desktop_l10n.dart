@@ -777,4 +777,60 @@ class DesktopStrings {
     'ar': 'بحث',
     'zh': '搜索',
   });
+
+  String get watchNow => _t(const {
+    'en': 'Watch now',
+    'es': 'Ver ahora',
+    'pt': 'Assistir agora',
+    'fr': 'Regarder',
+    'de': 'Jetzt ansehen',
+    'it': 'Guarda ora',
+    'eu': 'Ikusi orain',
+    'pl': 'Oglądaj teraz',
+    'tr': 'Şimdi izle',
+    'ar': 'شاهد الآن',
+    'zh': '立即观看',
+  });
+
+  String get liveBadge => _t(const {
+    'en': 'LIVE',
+    'es': 'EN DIRECTO',
+    'pt': 'AO VIVO',
+    'fr': 'EN DIRECT',
+    'de': 'LIVE',
+    'it': 'IN DIRETTA',
+    'eu': 'ZUZENEAN',
+    'pl': 'NA ŻYWO',
+    'tr': 'CANLI',
+    'ar': 'مباشر',
+    'zh': '直播',
+  });
+
+  String get liveInFavorites => _t(const {
+    'en': 'Live in your library',
+    'es': 'En directo en tu biblioteca',
+    'pt': 'Ao vivo na sua biblioteca',
+    'fr': 'En direct dans votre bibliothèque',
+    'de': 'Live in deiner Mediathek',
+    'it': 'In diretta nella tua libreria',
+    'eu': 'Zuzenean zure liburutegian',
+    'pl': 'Na żywo w bibliotece',
+    'tr': 'Kitaplığında canlı',
+    'ar': 'مباشر في مكتبتك',
+    'zh': '正在直播',
+  });
+
+  String minutesLeft(int minutes) => _t(const {
+    'en': '{m} min left',
+    'es': '{m} min rest.',
+    'pt': '{m} min rest.',
+    'fr': '{m} min rest.',
+    'de': 'Noch {m} Min.',
+    'it': '{m} min rim.',
+    'eu': '{m} min falta',
+    'pl': 'Zostało {m} min',
+    'tr': '{m} dk kaldı',
+    'ar': 'متبقي {m} د',
+    'zh': '剩余 {m} 分钟',
+  }).replaceAll('{m}', '$minutes');
 }

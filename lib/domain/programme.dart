@@ -6,6 +6,7 @@ class Programme {
     required this.startUtc,
     required this.endUtc,
     this.description,
+    this.artworkUrl,
   });
 
   final String sourceId;
@@ -14,4 +15,5 @@ class Programme {
   final DateTime startUtc;
   final DateTime endUtc;
   final String? description;
+  final String? artworkUrl;
 }

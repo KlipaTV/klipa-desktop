@@ -831,6 +831,7 @@ class _DesktopLibrary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = DesktopStrings(ref.watch(desktopLocaleProvider));
     final resume = state.resumeChannel;
+    final featured = _buildFeaturedChannels(state, resume);
     return LayoutBuilder(
       builder: (context, constraints) {
         final expandedSources = constraints.maxWidth >= 1100;
@@ -879,6 +880,11 @@ class _DesktopLibrary extends ConsumerWidget {
                     child: PlayerPane(
                       channel: state.selectedChannel,
                       resumeChannel: resume,
+                      resumeSchedule: resume == null
+                          ? null
+                          : state.scheduleFor(resume),
+                      featuredChannels: featured,
+                      onSelectChannel: controller.select,
                       strings: s,
                       onResume: resume == null
                           ? null
@@ -898,6 +904,34 @@ class _DesktopLibrary extends ConsumerWidget {
         );
       },
     );
+  }
+
+  static List<FeaturedChannelItem> _buildFeaturedChannels(
+    LibraryState state,
+    Channel? resume,
+  ) {
+    if (state.channels.length < 4 && state.favoriteChannels.length < 2) {
+      return const [];
+    }
+    final picked = <FeaturedChannelItem>[];
+    final seen = <String>{};
+    bool isResume(Channel ch) =>
+        resume != null && ch.sourceId == resume.sourceId && ch.id == resume.id;
+
+    void consider(Channel ch) {
+      if (picked.length >= 6 || isResume(ch)) return;
+      final key = '${ch.sourceId}\x00${ch.id}';
+      if (!seen.add(key)) return;
+      picked.add((channel: ch, schedule: state.scheduleFor(ch)));
+    }
+
+    for (final ch in state.visibleChannels) {
+      if (state.isFavorite(ch)) consider(ch);
+    }
+    for (final ch in state.visibleChannels) {
+      consider(ch);
+    }
+    return picked;
   }
 }
 
@@ -1299,7 +1333,7 @@ class _SourceListTile extends StatelessWidget {
   );
 }
 
-/// Compact rail row for Klipa Connect encrypted household sync.
+/// Elevated obsidian-glass rail card for Klipa Connect encrypted household sync.
 class _ConnectRailRow extends StatelessWidget {
   const _ConnectRailRow({
     super.key,
@@ -1320,88 +1354,140 @@ class _ConnectRailRow extends StatelessWidget {
           ? 'Klipa Connect · Version ${connectState.lastSyncedVersion}'
           : 'Sync encrypted library with Klipa Connect',
       child: Material(
-        color: connected ? KlipaColors.inkSurface : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7),
-          side: BorderSide(
-            color: connected ? KlipaColors.border : Colors.transparent,
-          ),
-        ),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(11),
         clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            Expanded(
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(7),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-                  child: Row(
-                    children: [
-                      Icon(
-                        connected
-                            ? Icons.cloud_done_rounded
-                            : Icons.sync_rounded,
-                        size: 16,
-                        color: connected
-                            ? KlipaColors.success
-                            : KlipaColors.foregroundDim,
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Text(
-                          'Klipa Connect',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: connected
-                                ? KlipaColors.foreground
-                                : KlipaColors.foregroundMuted,
-                            fontSize: 12,
-                            fontWeight: connected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      if (connected)
-                        Text(
-                          'v${connectState.lastSyncedVersion}',
-                          style: const TextStyle(
-                            color: KlipaColors.foregroundDim,
-                            fontSize: 10.5,
-                          ),
-                        )
-                      else
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          size: 15,
-                          color: KlipaColors.foregroundDim,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(11),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                (connected ? KlipaColors.success : KlipaColors.tally)
+                    .withValues(alpha: 0.11),
+                KlipaColors.inkSurface,
+              ],
             ),
-            if (onSyncNow case final sync?)
-              Tooltip(
-                message: 'Sync now',
+            border: Border.all(
+              color: (connected ? KlipaColors.success : KlipaColors.tally)
+                  .withValues(alpha: 0.34),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
                 child: InkWell(
-                  key: const Key('rail-sync-now'),
-                  onTap: sync,
-                  borderRadius: BorderRadius.circular(6),
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Icon(
-                      Icons.refresh_rounded,
-                      size: 15,
-                      color: KlipaColors.foregroundMuted,
+                  onTap: onTap,
+                  hoverColor: Colors.white.withValues(alpha: 0.04),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color:
+                                (connected
+                                        ? KlipaColors.success
+                                        : KlipaColors.tally)
+                                    .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Icon(
+                            connected
+                                ? Icons.cloud_done_rounded
+                                : Icons.qr_code_2_rounded,
+                            size: 14,
+                            color: connected
+                                ? KlipaColors.success
+                                : KlipaColors.tally,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  const Flexible(
+                                    child: Text(
+                                      'Klipa Connect',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: KlipaColors.foreground,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          (connected
+                                                  ? KlipaColors.success
+                                                  : KlipaColors.tally)
+                                              .withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      connected
+                                          ? 'v${connectState.lastSyncedVersion}'
+                                          : 'E2E',
+                                      style: TextStyle(
+                                        color: connected
+                                            ? KlipaColors.success
+                                            : KlipaColors.tally,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.4,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!connected)
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 15,
+                            color: KlipaColors.foregroundDim,
+                          ),
+                      ],
                     ),
                   ),
                 ),
               ),
-          ],
+              if (onSyncNow case final sync?)
+                Tooltip(
+                  message: 'Sync now',
+                  child: InkWell(
+                    key: const Key('rail-sync-now'),
+                    onTap: sync,
+                    borderRadius: BorderRadius.circular(6),
+                    child: const Padding(
+                      padding: EdgeInsets.all(7),
+                      child: Icon(
+                        Icons.refresh_rounded,
+                        size: 15,
+                        color: KlipaColors.foregroundMuted,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

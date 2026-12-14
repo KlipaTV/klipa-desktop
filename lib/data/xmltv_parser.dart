@@ -134,6 +134,7 @@ class XmltvParser {
               startUtc: current.startUtc!,
               endUtc: current.endUtc!,
               description: current.description,
+              artworkUrl: current.artworkUrl,
             ),
           );
         }
@@ -191,6 +192,13 @@ class XmltvParser {
               captureDepth = depth;
               captureName = event.name;
               capture = StringBuffer();
+            } else if (pending case final active?
+                when depth == programmeDepth + 1 &&
+                    event.name == 'icon' &&
+                    active.artworkUrl == null) {
+              active.artworkUrl = _sanitizeHttpsArtwork(
+                _attribute(event, 'src'),
+              );
             }
             if (event.isSelfClosing) {
               finishElement(event.name);
@@ -310,6 +318,21 @@ class XmltvParser {
     final offset = Duration(hours: offsetHours, minutes: offsetMinutes);
     return sign > 0 ? local.subtract(offset) : local.add(offset);
   }
+
+  static String? _sanitizeHttpsArtwork(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty || trimmed.length > 512) {
+      return null;
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    return uri.toString();
+  }
 }
 
 class _PendingProgramme {
@@ -324,6 +347,7 @@ class _PendingProgramme {
   final DateTime? endUtc;
   String? title;
   String? description;
+  String? artworkUrl;
   var invalid = false;
 
   bool get isValid =>
