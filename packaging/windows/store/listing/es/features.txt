@@ -3,6 +3,8 @@ Guarda varias fuentes en una biblioteca, con búsqueda, grupos y favoritos
 Mira qué hay ahora y después en la guía XMLTV (EPG) de tu proveedor
 Pantalla completa, atajos de teclado y cambio de canal mientras ves
 Vuelve a tu último canal con un clic
+Añade una fuente desde el móvil o sincroniza tus dispositivos con Klipa Connect, con cifrado de extremo a extremo
+Interfaz en 11 idiomas
 Biblioteca guardada cifrada en tu PC
 Sin cuenta, sin anuncios, sin telemetría y sin servicios en segundo plano
 Código abierto bajo la licencia LGPL 3.0

@@ -5,6 +5,8 @@ Klipa dostarcza odtwarzacz, a treści są Twoje. Nie ma własnych kanałów: kor
 Co dostajesz
 • Kanały na żywo ze źródeł M3U, M3U8 i zgodnych z Xtream, z wieloma źródłami w jednej bibliotece
 • Wyszukiwanie, grupy kanałów, kategorie dostawcy i ulubione
+• Dodaj źródło z telefonu za pomocą kodu albo synchronizuj urządzenia przez Klipa Connect, z szyfrowaniem end-to-end
+• Kanały nadawców publicznych według kraju, tylko jeśli je dodasz; każdy jest odtwarzany z serwerów swojego nadawcy
 • Co jest teraz i co dalej, według przewodnika XMLTV (EPG) Twojego dostawcy, pobieranego bezpośrednio od niego
 • Pełny ekran, skróty klawiszowe i przełączanie kanałów w odtwarzaczu
 • Wróć do ostatniego kanału jednym kliknięciem; po uruchomieniu nic nie odtwarza się samo
@@ -12,11 +14,11 @@ Co dostajesz
 Zostaje na Twoim komputerze
 • Twoje źródła, ulubione i pamięć podręczna przewodnika są zaszyfrowane na Twoim komputerze
 • Bez konta, bez reklam, bez telemetrii i bez usług działających w tle
-• Klipa Player nie wysyła żadnych zapytań sieciowych przy uruchomieniu. Łączy się tylko z adresami playlist, dostawców, przewodników i grafik, które dodasz, bezpośrednio z Twojego komputera: nic nie przechodzi przez serwer Klipy
+• Klipa Player nie wysyła żadnych zapytań sieciowych przy uruchomieniu. Łączy się bezpośrednio z Twojego komputera z adresami playlist, dostawców, przewodników i grafik z Twoich źródeł. Z klipa.tv łączy się tylko wtedy, gdy używasz kanałów publicznych, odbierasz źródło z telefonu lub synchronizujesz przez Klipa Connect
 
 Open source
 Klipa Player to wolne oprogramowanie na licencji GNU LGPL 3.0 lub nowszej. Kod źródłowy, kompilacja silnika multimedialnego (mpv i FFmpeg) oraz zgłoszenia problemów są na GitHubie: https://github.com/KlipaTV/klipa-desktop
 
-Interfejs jest w języku angielskim.
+Interfejs jest dostępny po polsku, angielsku, hiszpańsku, portugalsku, francusku, niemiecku, włosku, baskijsku, turecku, arabsku i chińsku.
 
 Oglądasz na telefonie lub telewizorze? Klipa jest też dostępna na Androida i Android TV.

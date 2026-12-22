@@ -1,1 +1,8 @@
-Canlı sinema üst kartı, 3x2 favoriler ızgarası, XMLTV rehberlerinden program görselleri, yenilenen kitaplık ve kanal satırları ile Klipa Connect E2E eşitleme kartı.
+Daha sade ve sizin dilinizde bir uygulama.
+
+• Arayüz artık 11 dilde ve sistem dilinizi izliyor
+• Yeni kitaplık: solda kaynaklarınız, şu an yayında olanı gösteren ince kanal satırları ve her zaman elinizin altında arama
+• Tek kontrol çubuklu yeni oynatıcı: oynatma, kanal değiştirme, ses ve tam ekran
+• Kanallar doğal sırada: Kanal 2, Kanal 10'dan önce gelir
+• Uygulama açıkken şu an yayında olan program kendiliğinden güncellenir
+• Gizlilik: kanal logoları ve program görselleri, siz bir şey oynatana, ekleyene veya yenileyene kadar bekler. 0.1.10 sürümü, açılır açılmaz bir program görseli isteyebiliyordu

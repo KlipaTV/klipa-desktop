@@ -1,1 +1,8 @@
-Nuova schermata iniziale con hero cinema in diretta, griglia 3x2 dei preferiti, immagini dei programmi dalle guide XMLTV, libreria e righe canali perfezionate e scheda Klipa Connect E2E.
+Un'app più chiara e nella tua lingua.
+
+• L'interfaccia è ora in 11 lingue e segue la lingua del sistema
+• Nuova libreria: le tue sorgenti a sinistra, righe dei canali sottili con ciò che è in onda e la ricerca sempre a portata di mano
+• Nuovo lettore con un'unica barra di controllo: riproduzione, cambio canale, volume e schermo intero
+• Canali in ordine naturale: Canale 2 viene prima di Canale 10
+• Il programma in onda si aggiorna da solo mentre l'app è aperta
+• Privacy: i loghi e le immagini dei programmi attendono che tu riproduca, aggiunga o aggiorni qualcosa. La versione 0.1.10 poteva richiedere l'immagine di un programma appena aperta

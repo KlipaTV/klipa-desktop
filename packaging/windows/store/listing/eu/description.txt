@@ -5,6 +5,8 @@ Klipak erreproduzitzailea jartzen du; edukia, zuk. Ez du kanal propiorik: erabil
 Zer dakar
 • Zuzeneko kanalak M3U, M3U8 eta Xtream-ekin bateragarriak diren iturrietatik, hainbat iturri liburutegi bakarrean
 • Bilaketa, kanal-taldeak, hornitzailearen kategoriak eta gogokoak
+• Gehitu iturri bat mugikorretik kode batekin, edo sinkronizatu zure gailuak Klipa Connect-ekin, muturretik muturrera zifratuta
+• Telebista publikoen kanalak herrialdeka, zuk gehitzen badituzu soilik; bakoitza bere telebistaren zerbitzarietatik erreproduzitzen da
 • Orain eta jarraian zer dagoen, zure hornitzailearen XMLTV gidatik (EPG), zuzenean hornitzailetik jasota
 • Pantaila osoa, laster-teklak eta kanal-aldaketa erreproduzitzailetik bertatik
 • Itzuli azken kanalera klik batekin; aplikazioa irekitzean ez da ezer bere kabuz erreproduzitzen
@@ -12,11 +14,11 @@ Zer dakar
 Zure PCan geratzen da
 • Zure iturriak, gogokoak eta gidaren cachea zifratuta gordetzen dira zure PCan
 • Konturik, iragarkirik, telemetriarik eta atzeko planoko zerbitzurik gabe
-• Klipa Player-ek ez du sare-eskaerarik egiten abiaraztean. Zuk gehitzen dituzun zerrenda, hornitzaile, gida eta irudien helbideekin bakarrik konektatzen da, zuzenean zure PCtik: ezer ez da Klipa zerbitzari batetik pasatzen
+• Klipa Player-ek ez du sare-eskaerarik egiten abiaraztean. Zure PCtik zuzenean konektatzen da zure iturrietako zerrenda, hornitzaile, gida eta irudien helbideekin. klipa.tv-rekin konektatzen da soilik kanal publikoak erabiltzen dituzunean, iturri bat mugikorretik jasotzen duzunean edo Klipa Connect-ekin sinkronizatzen duzunean
 
 Kode irekia
 Klipa Player software librea da, GNU LGPL 3.0 edo geroagoko lizentziapean. Kodea, bere multimedia-motorraren konpilazioa (mpv eta FFmpeg) eta arazoen jarraipena GitHuben daude: https://github.com/KlipaTV/klipa-desktop
 
-Interfazea ingelesez dago.
+Interfazea euskaraz, ingelesez, gaztelaniaz, portugesez, frantsesez, alemanez, italieraz, polonieraz, turkieraz, arabieraz eta txineraz dago.
 
 Mugikorrean edo telebistan ikusten duzu? Klipa Android eta Android TVrako ere badago.

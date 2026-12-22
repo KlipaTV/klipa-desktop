@@ -1,1 +1,8 @@
-Neue Live-Startseite mit Kino-Hero-Karte, 3x2-Favoritenraster, Programmbildern aus XMLTV-Guides, überarbeiteter Bibliothek und Kanalzeilen sowie der Klipa Connect E2E-Synchronisierungskarte.
+Eine klarere App in deiner Sprache.
+
+• Die Oberfläche gibt es jetzt in 11 Sprachen; sie folgt der Sprache deines Systems
+• Neue Bibliothek: deine Quellen links, schlanke Senderzeilen mit der laufenden Sendung und die Suche immer griffbereit
+• Neuer Player mit einer einzigen Steuerleiste: Wiedergabe, Senderwechsel, Lautstärke und Vollbild
+• Sender in natürlicher Reihenfolge: Kanal 2 kommt vor Kanal 10
+• Die laufende Sendung aktualisiert sich von selbst, solange die App offen ist
+• Datenschutz: Senderlogos und Programmbilder laden erst, wenn du etwas abspielst, hinzufügst oder aktualisierst. Version 0.1.10 konnte ein Programmbild schon beim Öffnen anfordern

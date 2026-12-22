@@ -3,6 +3,8 @@ Mehrere Quellen in einer Bibliothek, mit Suche, Gruppen und Favoriten
 Jetzt und danach aus dem XMLTV-Guide (EPG) deines Anbieters
 Vollbild, Tastenkürzel und Senderwechsel beim Zuschauen
 Mit einem Klick zurück zum letzten Sender
+Quelle vom Handy hinzufügen oder Geräte mit Klipa Connect synchronisieren, Ende-zu-Ende-verschlüsselt
+Oberfläche in 11 Sprachen
 Bibliothek verschlüsselt auf deinem PC gespeichert
 Kein Konto, keine Werbung, keine Telemetrie, kein Hintergrunddienst
 Open Source unter der LGPL 3.0

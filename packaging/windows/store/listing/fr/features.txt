@@ -3,6 +3,8 @@ Plusieurs sources dans une bibliothèque, avec recherche, groupes et favoris
 Programme en cours et suivant d'après le guide XMLTV (EPG) de votre fournisseur
 Plein écran, raccourcis clavier et changement de chaîne pendant le visionnage
 Reprenez votre dernière chaîne en un clic
+Ajoutez une source depuis votre téléphone ou synchronisez vos appareils avec Klipa Connect, chiffré de bout en bout
+Interface en 11 langues
 Bibliothèque chiffrée sur votre PC
 Pas de compte, pas de publicité, pas de télémétrie, aucun service en arrière-plan
 Open source sous licence LGPL 3.0

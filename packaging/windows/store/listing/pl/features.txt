@@ -3,6 +3,8 @@ Wiele źródeł w jednej bibliotece, z wyszukiwaniem, grupami i ulubionymi
 Co jest teraz i co dalej, z przewodnika XMLTV (EPG) Twojego dostawcy
 Pełny ekran, skróty klawiszowe i przełączanie kanałów podczas oglądania
 Wróć do ostatniego kanału jednym kliknięciem
+Dodaj źródło z telefonu lub synchronizuj urządzenia przez Klipa Connect, z szyfrowaniem end-to-end
+Interfejs w 11 językach
 Biblioteka zapisana w postaci zaszyfrowanej na Twoim komputerze
 Bez konta, bez reklam, bez telemetrii, bez usług w tle
 Open source na licencji LGPL 3.0

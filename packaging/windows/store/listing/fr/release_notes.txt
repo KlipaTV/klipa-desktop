@@ -1,1 +1,8 @@
-Nouvel écran d'accueil avec bandeau cinéma en direct, grille 3x2 des favoris, visuels des programmes issus des guides XMLTV, bibliothèque et lignes de chaînes affinées et carte Klipa Connect E2E.
+Une appli plus claire, dans votre langue.
+
+• L'interface est désormais en 11 langues et suit la langue de votre système
+• Nouvelle bibliothèque : vos sources à gauche, des lignes de chaînes compactes avec le programme en cours, et la recherche toujours à portée de main
+• Nouveau lecteur avec une seule barre de commande : lecture, changement de chaîne, volume et plein écran
+• Chaînes dans l'ordre naturel : Chaîne 2 vient avant Chaîne 10
+• Le programme en cours se met à jour tout seul tant que l'appli est ouverte
+• Confidentialité : les logos et les images des programmes attendent que vous lanciez, ajoutiez ou actualisiez quelque chose. La version 0.1.10 pouvait demander l'image d'un programme dès son ouverture

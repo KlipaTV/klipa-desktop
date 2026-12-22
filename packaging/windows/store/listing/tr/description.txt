@@ -5,6 +5,8 @@ Klipa oynatıcıyı sağlar, içerik sizden. Kendi kanalı yoktur: yalnızca kul
 Neler sunar
 • M3U, M3U8 ve Xtream uyumlu kaynaklardan canlı kanallar, birden çok kaynak tek bir kitaplıkta
 • Arama, kanal grupları, sağlayıcı kategorileri ve favoriler
+• Telefonunuzdan bir kodla kaynak ekleyin veya cihazlarınızı uçtan uca şifreli Klipa Connect ile eşitleyin
+• Ülkeye göre kamu yayıncılarının kanalları, yalnızca siz eklerseniz; her biri kendi yayıncısının sunucularından oynatılır
 • Sağlayıcınızın XMLTV rehberinden (EPG) şu an ve sırada ne olduğu, doğrudan sağlayıcınızdan alınır
 • Tam ekran, klavye kısayolları ve oynatıcıdan kanal değiştirme
 • Son kanalınıza tek tıkla dönün; uygulama açıldığında hiçbir şey kendiliğinden oynamaz
@@ -12,11 +14,11 @@ Neler sunar
 Bilgisayarınızda kalır
 • Kaynaklarınız, favorileriniz ve rehber önbelleği bilgisayarınızda şifreli olarak saklanır
 • Hesap yok, reklam yok, telemetri yok, arka plan servisi yok
-• Klipa Player açılışta hiçbir ağ isteği yapmaz. Yalnızca eklediğiniz liste, sağlayıcı, rehber ve görsel adreslerine, doğrudan bilgisayarınızdan bağlanır: hiçbir şey bir Klipa sunucusundan geçmez
+• Klipa Player açılışta hiçbir ağ isteği yapmaz. Kaynaklarınızdaki liste, sağlayıcı, rehber ve görsel adreslerine doğrudan bilgisayarınızdan bağlanır. klipa.tv adresine yalnızca kamu kanallarını kullandığınızda, telefondan kaynak aldığınızda veya Klipa Connect ile eşitleme yaptığınızda bağlanır
 
 Açık kaynak
 Klipa Player, GNU LGPL 3.0 veya sonraki sürüm lisanslı özgür yazılımdır. Kaynak kodu, medya motorunun derlemesi (mpv ve FFmpeg) ve sorun takibi GitHub'dadır: https://github.com/KlipaTV/klipa-desktop
 
-Arayüz İngilizcedir.
+Arayüz Türkçe, İngilizce, İspanyolca, Portekizce, Fransızca, Almanca, İtalyanca, Baskça, Lehçe, Arapça ve Çince olarak kullanılabilir.
 
 Telefonda veya TV'de mi izliyorsunuz? Klipa, Android ve Android TV için de mevcut.

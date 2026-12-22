@@ -25,8 +25,8 @@ em or en dash, and links only to Klipa's own sites and the GNU licenses.
 | `certification_notes.txt` | Submission options > Notes for certification | 2,000 |
 
 The text follows the app as it is: live channels only (the Xtream login is
-live-only), now and next from the provider's guide, an English interface. It
-names no provider and claims no content, and it repeats the zero-network start
+live-only), now and next from the provider's guide, an interface in eleven
+languages. It names no provider and claims no content, and it repeats the zero-network start
 recorded in `docs/product.md` and `docs/security-model.md`. A change to what the
 app does with data changes this text, the privacy page and the klipa.tv copy
 together.
@@ -42,10 +42,11 @@ Listing languages, and the Partner Center language to pick for each folder:
 | `de` | German (Germany) | `zh` | Chinese (Simplified, China) |
 | `it` | Italian (Italy) | | |
 
-The package declares only `en-us`, because the interface is English. Partner
-Center then offers an English listing; the other ten are added with
-**Store listings > Manage additional languages**, and each description says
-the interface is in English.
+The package declares the same eleven languages in its manifest
+(`../msix/AppxManifest.xml.in`), so Partner Center asks for a listing in each
+one and Windows starts the app in the user's language.
+`test/app/desktop_l10n_test.dart` keeps the manifest, these folders and the
+interface languages equal.
 
 Fields that are the same in every language: **Product name** is the reserved
 name (`displayName` in `../msix/store-identity.json`). The Store shows the

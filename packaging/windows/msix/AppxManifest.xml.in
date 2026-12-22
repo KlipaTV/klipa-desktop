@@ -2,8 +2,9 @@
 <!--
   MSIX manifest template for the Microsoft Store package. tool/package_msix.ps1
   fills the at-sign tokens from store-identity.json (or its parameters)
-  and from pubspec.yaml. The interface is English only, so the package declares en-us;
-  listings in other languages are added in Partner Center.
+  and from pubspec.yaml. <Resources> lists every interface language, English first
+  as the default: Windows matches the user's languages against the declared ones,
+  and Partner Center asks for a listing in each.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -29,6 +30,16 @@
 
   <Resources>
     <Resource Language="en-us" />
+    <Resource Language="es-es" />
+    <Resource Language="pt-pt" />
+    <Resource Language="fr-fr" />
+    <Resource Language="de-de" />
+    <Resource Language="it-it" />
+    <Resource Language="eu-es" />
+    <Resource Language="pl-pl" />
+    <Resource Language="tr-tr" />
+    <Resource Language="ar-sa" />
+    <Resource Language="zh-cn" />
   </Resources>
 
   <Applications>

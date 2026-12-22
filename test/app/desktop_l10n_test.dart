@@ -70,6 +70,22 @@ void main() {
     );
   });
 
+  test('the Store package declares and describes every language', () {
+    final manifest = File(
+      'packaging/windows/msix/AppxManifest.xml.in',
+    ).readAsStringSync();
+    final declared = RegExp(
+      '<Resource Language="([a-z]+)-',
+    ).allMatches(manifest).map((match) => match[1]!).toList();
+    final listings = Directory('packaging/windows/store/listing')
+        .listSync()
+        .whereType<Directory>()
+        .map((folder) => folder.uri.pathSegments.lastWhere((s) => s != ''));
+    final languages = desktopLocales.map((locale) => locale.code);
+    expect(declared, languages);
+    expect(listings, unorderedEquals(languages));
+  });
+
   test('the version shown and sent matches the package', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('\nversion: $klipaPlayerVersion+'));

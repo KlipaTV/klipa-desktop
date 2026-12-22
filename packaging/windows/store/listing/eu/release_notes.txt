@@ -1,1 +1,8 @@
-Zuzeneko hasierako pantaila berritua zinema-goiburuarekin, 3x2 gogokoen sareta, XMLTV gidetako saioen irudiak, liburutegi eta kanal-lerro finagoak eta Klipa Connect E2E txartela.
+Aplikazio argiagoa, zure hizkuntzan.
+
+• Interfazea 11 hizkuntzatan dago orain, eta zure sistemaren hizkuntzari jarraitzen dio
+• Liburutegi berria: zure iturriak ezkerrean, kanal-lerro meheak orain ematen ari denarekin, eta bilaketa beti eskura
+• Erreproduzitzaile berria, kontrol-barra bakarrarekin: erreproduzitu, kanala aldatu, bolumena eta pantaila osoa
+• Kanalak ordena naturalean: 2. kanala 10. kanalaren aurretik doa
+• Orain ematen ari dena bere kabuz eguneratzen da aplikazioa irekita dagoen bitartean
+• Pribatutasuna: logoak eta programen irudiak ez dira kargatzen zerbait erreproduzitu, gehitu edo eguneratu arte. 0.1.10 bertsioak programa baten irudia eska zezakeen ireki bezain laster

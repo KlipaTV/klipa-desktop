@@ -1,1 +1,8 @@
-Nowy ekran główny z kartą kinową na żywo, siatką 3x2 ulubionych, grafikami programów z przewodników XMLTV, dopracowaną biblioteką i wierszami kanałów oraz kartą synchronizacji Klipa Connect E2E.
+Czytelniejsza aplikacja w Twoim języku.
+
+• Interfejs jest teraz w 11 językach i korzysta z języka systemu
+• Nowa biblioteka: źródła po lewej, wąskie wiersze kanałów z bieżącym programem i wyszukiwanie zawsze pod ręką
+• Nowy odtwarzacz z jednym paskiem sterowania: odtwarzanie, zmiana kanału, głośność i pełny ekran
+• Kanały w naturalnej kolejności: Kanał 2 jest przed Kanałem 10
+• Bieżący program aktualizuje się sam, gdy aplikacja jest otwarta
+• Prywatność: logo kanałów i obrazy programów czekają, aż coś odtworzysz, dodasz lub odświeżysz. Wersja 0.1.10 mogła pobrać obraz programu od razu po otwarciu

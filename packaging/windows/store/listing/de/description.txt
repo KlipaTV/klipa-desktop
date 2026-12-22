@@ -5,6 +5,8 @@ Klipa liefert den Player, die Inhalte bringst du mit. Klipa hat keine eigenen Se
 Das bekommst du
 • Live-Sender aus M3U-, M3U8- und Xtream-kompatiblen Quellen, mehrere Quellen in einer Bibliothek
 • Suche, Sendergruppen, Anbieterkategorien und Favoriten
+• Füge eine Quelle per Code vom Handy hinzu oder halte deine Geräte mit Klipa Connect synchron, Ende-zu-Ende-verschlüsselt
+• Öffentlich-rechtliche Sender nach Land, nur wenn du sie hinzufügst; jeder läuft direkt von den Servern des Senders
 • Jetzt und danach aus dem XMLTV-Guide (EPG) deines Anbieters, direkt bei deinem Anbieter abgerufen
 • Vollbild, Tastenkürzel und Senderwechsel direkt im Player
 • Mit einem Klick zurück zum letzten Sender; beim Start spielt nichts von selbst ab
@@ -12,11 +14,11 @@ Das bekommst du
 Bleibt auf deinem PC
 • Deine Quellen, Favoriten und der Guide-Cache liegen verschlüsselt auf deinem PC
 • Kein Konto, keine Werbung, keine Telemetrie und kein Hintergrunddienst
-• Klipa Player sendet beim Start keine Netzwerkanfrage. Er verbindet sich nur mit den Playlist-, Anbieter-, Guide- und Bildadressen, die du hinzufügst, direkt von deinem PC aus: Nichts läuft über einen Klipa-Server
+• Klipa Player sendet beim Start keine Netzwerkanfrage. Er verbindet sich direkt von deinem PC mit den Playlist-, Anbieter-, Guide- und Bildadressen deiner Quellen. klipa.tv kontaktiert er nur, wenn du öffentliche Sender nutzt, eine Quelle vom Handy empfängst oder mit Klipa Connect synchronisierst
 
 Open Source
 Klipa Player ist freie Software unter der GNU LGPL 3.0 oder neuer. Quellcode, der Build seiner Media-Engine (mpv und FFmpeg) und der Issue-Tracker liegen auf GitHub: https://github.com/KlipaTV/klipa-desktop
 
-Die Oberfläche ist auf Englisch.
+Die Oberfläche gibt es auf Deutsch, Englisch, Spanisch, Portugiesisch, Französisch, Italienisch, Baskisch, Polnisch, Türkisch, Arabisch und Chinesisch.
 
 Du schaust auf dem Handy oder Fernseher? Klipa gibt es auch für Android und Android TV.

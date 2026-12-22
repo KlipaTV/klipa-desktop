@@ -1,1 +1,8 @@
-Living broadcast home stage with a cinema hero card, 3x2 live favorites grid, programme artwork from XMLTV guides, a refined library shell and channel rows, and the Klipa Connect E2E sync card.
+A clearer app, in your language.
+
+• The interface is now in 11 languages and follows your system language
+• New library: your sources on the left, slim channel rows with what is on now, and search always in reach
+• New player with one control bar: play, channel up and down, volume and full screen
+• Channels in natural order: Channel 2 comes before Channel 10
+• What is on now moves on by itself while the app is open
+• Privacy: channel logos and programme pictures wait until you play, add or refresh something. Version 0.1.10 could request a programme picture as soon as it opened

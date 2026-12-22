@@ -3,6 +3,8 @@ Hainbat iturri liburutegi bakarrean, bilaketarekin, taldeekin eta gogokoekin
 Orain eta jarraian zer dagoen, zure hornitzailearen XMLTV gidatik (EPG)
 Pantaila osoa, laster-teklak eta kanal-aldaketa ikusten ari zaren bitartean
 Itzuli azken kanalera klik batekin
+Gehitu iturri bat mugikorretik edo sinkronizatu gailuak Klipa Connect-ekin, muturretik muturrera zifratuta
+Interfazea 11 hizkuntzatan
 Liburutegia zifratuta gordetzen da zure PCan
 Konturik, iragarkirik, telemetriarik eta atzeko planoko zerbitzurik gabe
 Kode irekia, LGPL 3.0 lizentziapean

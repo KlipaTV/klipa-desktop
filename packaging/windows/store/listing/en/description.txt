@@ -5,6 +5,8 @@ Klipa provides the player, not the content. It has no channels of its own: use o
 What you get
 • Live channels from M3U, M3U8 and Xtream-compatible sources, with several sources in one library
 • Search, channel groups, provider categories and favorites
+• Add a source from your phone with a code, or keep your devices in sync with Klipa Connect, end-to-end encrypted
+• Public broadcasters' channels by country, only if you add them; each one plays from its broadcaster's own servers
 • Now and next from your provider's XMLTV guide (EPG), fetched directly from your provider
 • Full screen, keyboard shortcuts and channel up and down from the player
 • Resume your last channel with one click; nothing starts playing on its own when the app opens
@@ -12,11 +14,11 @@ What you get
 Stays on your PC
 • Your sources, favorites and guide cache are stored encrypted on your PC
 • No account, no ads, no telemetry and no background service
-• Klipa Player makes no network request when it starts. It only connects to the playlist, provider, guide and artwork addresses you add, directly from your PC: nothing passes through a Klipa server
+• Klipa Player makes no network request when it starts. It connects directly from your PC to the playlist, provider, guide and artwork addresses in your sources. It contacts klipa.tv only when you use public channels, receive a source from your phone or sync with Klipa Connect
 
 Open source
 Klipa Player is free software under the GNU LGPL 3.0 or later. The source code, the build of its media engine (mpv and FFmpeg) and the issue tracker are on GitHub: https://github.com/KlipaTV/klipa-desktop
 
-The interface is in English.
+The interface is available in English, Spanish, Portuguese, French, German, Italian, Basque, Polish, Turkish, Arabic and Chinese.
 
 Watching on a phone or a TV? Klipa is also on Android and Android TV.
