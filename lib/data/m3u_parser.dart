@@ -97,7 +97,9 @@ class M3uParser {
         skipStream = pending == null;
         if (skipStream) {
           warn('Skipped line ${index + 1}: malformed EXTINF entry.');
+          continue;
         }
+        _addAttributeHeaders(pending.attributes, pendingHeaders);
         continue;
       }
       if (line.startsWith('#EXTGRP:')) {
@@ -221,6 +223,22 @@ class M3uParser {
     );
   }
 
+  /// Request headers a list writes on the channel line itself, instead of (or
+  /// besides) `#EXTVLCOPT` lines. A directive already read for this entry wins.
+  void _addAttributeHeaders(
+    Map<String, String> attributes,
+    Map<String, String> headers,
+  ) {
+    for (final entry in attributes.entries) {
+      // A bare `origin` on a channel line could be a country.
+      if (entry.key == 'origin') continue;
+      final headerName = _allowedHeaderName(entry.key);
+      final value = entry.value.trim();
+      if (headerName == null || value.isEmpty) continue;
+      headers.putIfAbsent(headerName, () => value);
+    }
+  }
+
   void _parseHeaderDirective(String line, Map<String, String> headers) {
     final separator = line.indexOf(':');
     if (separator < 0) return;
@@ -255,7 +273,7 @@ class M3uParser {
 
   String? _allowedHeaderName(String name) => switch (name) {
     'http-user-agent' || 'user-agent' => 'User-Agent',
-    'http-referrer' || 'http-referer' || 'referer' => 'Referer',
+    'http-referrer' || 'http-referer' || 'referrer' || 'referer' => 'Referer',
     'http-origin' || 'origin' => 'Origin',
     _ => null,
   };

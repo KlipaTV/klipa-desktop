@@ -34,6 +34,34 @@ https://stream.example/live/one.m3u8
     expect(channel.allowsPrivateNetwork, isFalse);
   });
 
+  test('takes request headers from the attributes of the channel line', () {
+    final input = '''#EXTM3U
+#EXTINF:-1 http-referrer="https://news.example" http-user-agent="Lab (KHTML, like Gecko)" origin="ES",One
+https://stream.example/live/one.m3u8
+#EXTINF:-1 user-agent="From the attribute",Two
+#EXTVLCOPT:http-user-agent=From the line
+https://stream.example/live/two.m3u8
+#EXTINF:-1,Three
+https://stream.example/live/three.m3u8
+''';
+
+    final channels = parser
+        .parse(
+          Uint8List.fromList(utf8.encode(input)),
+          sourceId: 'source',
+          allowPrivateNetwork: false,
+        )
+        .channels;
+
+    expect(channels.map((channel) => channel.name), ['One', 'Two', 'Three']);
+    expect(channels[0].httpHeaders, {
+      'Referer': 'https://news.example',
+      'User-Agent': 'Lab (KHTML, like Gecko)',
+    });
+    expect(channels[1].httpHeaders, {'User-Agent': 'From the line'});
+    expect(channels[2].httpHeaders, isEmpty);
+  });
+
   test('drops privileged headers and unsupported stream schemes', () {
     final input = '''#EXTM3U
 #EXTINF:-1,Unsafe
