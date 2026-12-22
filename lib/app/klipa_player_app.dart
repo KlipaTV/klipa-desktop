@@ -7,7 +7,10 @@ import 'app_theme.dart';
 import 'desktop_l10n.dart';
 
 class KlipaPlayerApp extends ConsumerWidget {
-  const KlipaPlayerApp({super.key});
+  const KlipaPlayerApp({this.home = const LibraryScreen(), super.key});
+
+  /// The first screen; renders and tests pass one with their own player.
+  final Widget home;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,7 +28,7 @@ class KlipaPlayerApp extends ConsumerWidget {
         strings: strings,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: const LibraryScreen(),
+      home: home,
     );
   }
 }

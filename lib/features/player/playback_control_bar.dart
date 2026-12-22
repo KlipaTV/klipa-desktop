@@ -136,7 +136,7 @@ class PlaybackControlBar extends StatelessWidget {
                         if (showStatus) const SizedBox(width: 12),
                         Flexible(
                           child: Text(
-                            '${programme.localHours}  ${programme.title}',
+                            '${programme.title} · ${programme.localHours}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: _detail,

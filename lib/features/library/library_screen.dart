@@ -8,6 +8,7 @@ import '../../app/desktop_l10n.dart';
 import '../../app/remote_artwork.dart';
 import '../../domain/library_source.dart';
 import '../player/player_pane.dart';
+import '../player/video_player_port.dart';
 import 'channel_browser.dart';
 import 'connect_controller.dart';
 import 'connect_dialog.dart';
@@ -20,7 +21,12 @@ import 'source_dialogs.dart';
 import 'source_rail.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
-  const LibraryScreen({super.key});
+  const LibraryScreen({
+    this.playerFactory = createMediaKitVideoPlayerPort,
+    super.key,
+  });
+
+  final VideoPlayerPortFactory playerFactory;
 
   @override
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
@@ -210,6 +216,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     : const [],
                 onSelectChannel: controller.select,
                 controller: _playerController,
+                playerFactory: widget.playerFactory,
                 onFullscreenChanged: (fullscreen) {
                   if (mounted) setState(() => _fullscreen = fullscreen);
                 },
