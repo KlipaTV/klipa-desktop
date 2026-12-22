@@ -1,0 +1,3 @@
+La liste des chaînes avec le programme en cours, à côté de l’image
+La dernière chaîne et les favoris en premier
+Ajoutez une source avec un lien M3U, un accès Xtream, un fichier ou votre téléphone

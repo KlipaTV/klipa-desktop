@@ -4,6 +4,48 @@ Nothing in this checklist authorizes publishing. Apart from the Linux
 releases recorded below, every artifact remains local until the owner explicitly
 approves a release destination and audience.
 
+## Status update: 2026-12-22, v0.1.11
+
+Cut on 2026-12-22 with the owner's approval.
+
+- Tag `v0.1.11` (annotated, unsigned) resolves to `192efd6`. CI run
+  `50949316890`, `linux-release` run `50949323241` and `windows-release` run
+  `50949323267` passed.
+- Privacy fix: 0.1.10 could request a programme picture as soon as it opened
+  with a saved library, against the zero-startup-network contract. 0.1.11 loads
+  logos and pictures only after the user plays, adds, refreshes or syncs
+  something. The release notes and klipa.tv/privacy say so.
+- Linux: the GitHub release is published by the workflow. Asset
+  `klipa-player_0.1.11-1_amd64.deb` (10,811,368 bytes, SHA-256
+  `c7c9a98418da17020fc304363e0e74c6b4c235afb188f671649ddbc28bea51b5`), with
+  `SHA256SUMS.txt`, `sbom-source.cdx.json` and `THIRD_PARTY_NOTICES.md`.
+  klipa.tv serves the same bytes at
+  `/downloads/desktop/klipa-player_0.1.11-1_amd64.deb` (hash of the public
+  download checked) and keeps the older packages.
+- Windows: `KlipaPlayer-0.1.11.0-x64.msix` (58,190,480 bytes, SHA-256
+  `cdfc9db5b5df4240fc14d2911afe39303617668848c0cb895073ffe50b954827`, kept in
+  `dist/windows-store/0.1.11/`). The test-signed copy installed on the runner,
+  started with zero TCP connections, played Big Buck Bunny, went full screen
+  and passed WACK (overall PASS; its "Archive files usage" and "Blocked
+  executables" notes do not change the result).
+- Partner Center: Submission 6 for `9N20B60FQ5XP` has `0.1.11.0` x64 in place
+  of `0.1.10.0` (the usual `runFullTrust` warning, justification carried over).
+  All 11 listings were rewritten: description, features, release notes, search
+  terms (empty until now), three screenshots per language with captions, and
+  poster and box art. Set to publish as soon as it passes: **Update in
+  certification** at the time of writing.
+- Gates run: `dart format`, `flutter analyze --fatal-infos --fatal-warnings`
+  (0 issues), `flutter test` on Linux (244 passed, 3 skipped), Store listing
+  check (11 locales pass), grype over the source SBOM (152 components, 0
+  findings), and the container install check on Ubuntu 24.04 and Debian 13.
+  Ubuntu 22.04 and Debian 12 fail as documented: they are below the glibc 2.38
+  floor.
+- Not run: the GPU media matrix, a Wayland session, and an in-place MSIX
+  upgrade.
+- 0.1.9 (`c5eb81a`, 2026-12-13) and 0.1.10 (`5662b85`, 2026-12-14) were
+  released without an entry here. Their packages are in their GitHub releases
+  and `dist/windows-store/`; 0.1.10 was Submission 5, live since 2026-12-15.
+
 ## Status update: 2026-12-11, v0.1.8
 
 Cut on 2026-12-11 with the owner's approval ("en windows publica tu"). The

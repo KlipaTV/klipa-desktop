@@ -20,9 +20,10 @@ em or en dash, and links only to Klipa's own sites and the GNU licenses.
 | `listing/<locale>/features.txt` | Store listings > Product features, one per line | 20 features, 200 each |
 | `listing/<locale>/search_terms.txt` | Store listings > Search terms, one per line | 7 terms, 30 each, 21 words in all |
 | `listing/<locale>/release_notes.txt` | Store listings > What's new in this version | 1,500 |
+| `listing/<locale>/screenshot_captions.txt` | Store listings > Screenshot captions, one per line | 3, 200 each |
 | `copyright.txt` | Store listings > Copyright and trademark info (every language) | 200 |
 | `additional_license_terms.txt` | Store listings > Additional license terms (every language) | 10,000 |
-| `certification_notes.txt` | Submission options > Notes for certification | 2,000 |
+| `certification_notes.txt` | Additional Testing Information > Description (write addresses without `https://`) | 6,000 |
 
 The text follows the app as it is: live channels only (the Xtream login is
 live-only), now and next from the provider's guide, an interface in eleven
@@ -55,15 +56,29 @@ account's publisher display name, "Klipa Player", which the manifest's
 **Developed by** is a free field: `Klipa Project`, the copyright holder in
 `copyright.txt`, or blank to show the publisher display name.
 
-**Screenshots:** every `store-msix` run saves `store-01-library.png` and
-`store-02-full-screen.png` (1920 x 1080) in the artifact's `smoke/` folder:
-the installed package on the runner, with Big Buck Bunny from
-`certification-test.m3u` paused after it has played (`step-playing.png` is
-the same screen while it plays). Partner Center needs at least one 1366 x 768
-or larger PNG and uses the English ones for every language. Give each the
-caption "Big Buck Bunny (c) Blender Foundation, CC BY 3.0, from a public
-test stream". `certification-test.m3u` holds only open test streams and is
-also the playlist the certification notes give the tester.
+**Screenshots:** three per language, 1920 x 1200, drawn by the maintainer from
+the app's own widgets over a made-up library, with the names and logos of
+public broadcasters and invented programme titles: a channel playing beside the
+list, the first screen, and the ways to add a source. They are not in this
+repository. Every `store-msix` run also saves `store-01-library.png` and
+`store-02-full-screen.png` in the artifact's `smoke/` folder: the installed
+package on the runner with Big Buck Bunny (c) Blender Foundation, CC BY 3.0,
+from `certification-test.m3u`. They are the evidence that the packaged app
+plays. `certification-test.m3u` holds only open test streams and is also the
+playlist the certification notes give the tester.
+
+**Store logos:** `images/poster-art-1440x2160.png` (9:16) and
+`images/box-art-2160x2160.png` (1:1), the same in every language.
+
+**Bulk edit:** Partner Center's **Export listings** gives a CSV with one column
+per language; fill it from these files and upload it with the images, in one
+folder, through **Import listings**.
+
+**Languages:** the package declares `eu-es`, `pl-pl`, `tr-tr` and `zh-cn`, and
+the listings use `eu`, `pl`, `tr` and `zh-hans-cn`. After a package upload,
+Partner Center can add the first four as empty listings and mark the section
+Incomplete: remove those four under **Add/remove languages** and keep the
+complete ones.
 
 ## Properties
 

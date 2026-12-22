@@ -8,4 +8,6 @@ To test playback:
 
 The app makes no network request when it starts and installs no background service; it contacts the addresses the user adds, and klipa.tv only when the user opens public channels, receives a source from a phone or uses Klipa Connect. The interface follows the Windows language (11 languages); the globe button at the top right of the first screen changes it.
 
+The screenshots show the app over a sample library: free channels of public broadcasters with invented programme titles. The app ships none of them.
+
 Source code: https://github.com/KlipaTV/klipa-desktop

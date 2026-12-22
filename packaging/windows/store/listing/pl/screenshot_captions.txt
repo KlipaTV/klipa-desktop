@@ -1,0 +1,3 @@
+Lista kanałów z bieżącym programem obok obrazu
+Ostatni kanał i ulubione na początku
+Dodaj źródło przez link M3U, dostęp Xtream, plik lub telefon

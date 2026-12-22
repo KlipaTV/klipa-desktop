@@ -1,0 +1,3 @@
+La lista de canales con lo que hay ahora, al lado de la imagen
+El último canal y los favoritos salen primero
+Añade una fuente con un enlace M3U, un acceso Xtream, un archivo o el móvil

@@ -31,10 +31,12 @@ const maxFeatures = 20;
 const searchTermLimit = 30;
 const maxSearchTerms = 7;
 const maxSearchWords = 21;
+const screenshots = 3;
+const captionLimit = 200;
 const shared = {
   'additional_license_terms.txt': 10000,
   'copyright.txt': 200,
-  'certification_notes.txt': 2000,
+  'certification_notes.txt': 6000,
 };
 
 const _free =
@@ -114,6 +116,18 @@ void main() {
         problems.add('$featuresPath: feature over $featureLimit characters');
       }
       checkText(featuresPath, feature);
+    }
+
+    final captionsPath = 'listing/$locale/screenshot_captions.txt';
+    final captions = read(captionsPath)?.split('\n') ?? const <String>[];
+    if (captions.length != screenshots) {
+      problems.add('$captionsPath: not $screenshots captions');
+    }
+    for (final caption in captions) {
+      if (caption.runes.length > captionLimit) {
+        problems.add('$captionsPath: caption over $captionLimit characters');
+      }
+      checkText(captionsPath, caption);
     }
 
     final termsPath = 'listing/$locale/search_terms.txt';

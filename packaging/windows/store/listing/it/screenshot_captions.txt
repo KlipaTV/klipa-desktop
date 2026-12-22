@@ -1,0 +1,3 @@
+La lista dei canali con ciò che è in onda, accanto all’immagine
+L’ultimo canale e i preferiti vengono prima
+Aggiungi una sorgente con un link M3U, un accesso Xtream, un file o il telefono

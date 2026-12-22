@@ -1,0 +1,3 @@
+Die Senderliste mit der laufenden Sendung, direkt neben dem Bild
+Der letzte Sender und die Favoriten stehen vorn
+Quelle per M3U-Link, Xtream-Zugang, Datei oder Handy hinzufügen

@@ -1,0 +1,3 @@
+The channel list with what is on now, beside the picture
+The last channel and the favorites come first
+Add a source with an M3U link, an Xtream login, a file or your phone
