@@ -1,7 +1,7 @@
 name: klipa_player_windows
 description: Klipa Player — a lightweight, local-first IPTV player for desktop.
 publish_to: 'none'
-version: 0.1.10+1
+version: 0.1.11+1
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
@@ -12,6 +12,8 @@ dependencies:
   ffi: ^2.1.4
   file_selector: ^1.1.0
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.3.2
   flutter_secure_storage_linux: ^3.0.1
@@ -34,6 +36,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/logo_mark.png
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
 
 hooks:
   user_defines:

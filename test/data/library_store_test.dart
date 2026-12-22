@@ -160,10 +160,12 @@ void main() {
           selectedSourceId: 'source-1',
           selectedGroup: 'News',
           lastChannel: (sourceId: 'source-1', channelId: 'channel-1'),
+          language: 'eu',
         ),
       );
 
       var restored = await _store(temporaryDirectory).load();
+      expect(restored.navigation.language, 'eu');
       expect(restored.navigation.selectedSourceId, 'source-1');
       expect(restored.navigation.selectedGroup, 'News');
       expect(restored.navigation.lastChannel, (

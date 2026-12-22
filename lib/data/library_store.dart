@@ -822,6 +822,7 @@ Future<void> _saveEncryptedNavigation(
         'group': navigation.selectedGroup,
         'lastSource': navigation.lastChannel?.sourceId,
         'lastChannel': navigation.lastChannel?.channelId,
+        'language': ?navigation.language,
       }),
     );
   } finally {
@@ -883,6 +884,7 @@ LibraryNavigation _decodeNavigation(
       lastChannel: hasLastChannel
           ? (sourceId: lastSource!, channelId: lastChannel!)
           : null,
+      language: safeString('language'),
     );
   } on FormatException {
     return const LibraryNavigation.empty();

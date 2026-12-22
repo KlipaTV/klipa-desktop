@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/app_theme.dart';
+import '../../app/channel_logo.dart';
 import '../../app/desktop_l10n.dart';
 import '../../core/security/network_policy.dart';
 import '../../core/security/sensitive_data_redactor.dart';
@@ -12,6 +13,7 @@ import '../../domain/channel.dart';
 import '../../domain/channel_schedule.dart';
 import '../../domain/programme.dart';
 import '../../platform/app_window_controller.dart';
+import 'idle_stage.dart';
 import 'playback_control_bar.dart';
 import 'playback_error_mapper.dart';
 import 'video_player_port.dart';
@@ -28,23 +30,20 @@ final class PlayerPaneController {
   }
 }
 
-typedef FeaturedChannelItem = ({Channel channel, ChannelSchedule? schedule});
-
 class PlayerPane extends StatefulWidget {
   const PlayerPane({
     required this.channel,
+    this.programme,
     this.resumeChannel,
     this.resumeSchedule,
     this.onResume,
-    this.featuredChannels = const [],
-    this.quickChannels = const [],
+    this.favorites = const [],
     this.onSelectChannel,
     this.onFullscreenChanged,
     this.sidebarHidden = false,
     this.onToggleSidebar,
     this.onPreviousChannel,
     this.onNextChannel,
-    this.strings = const DesktopStrings('en'),
     this.controller,
     this.windowController = const MethodChannelAppWindowController(),
     this.playerFactory = createMediaKitVideoPlayerPort,
@@ -59,18 +58,19 @@ class PlayerPane extends StatefulWidget {
   });
 
   final Channel? channel;
+
+  /// What is on [channel] now, when the guide knows.
+  final Programme? programme;
   final Channel? resumeChannel;
   final ChannelSchedule? resumeSchedule;
   final VoidCallback? onResume;
-  final List<FeaturedChannelItem> featuredChannels;
-  final List<Channel> quickChannels;
+  final List<ChannelOnNow> favorites;
   final ValueChanged<Channel>? onSelectChannel;
   final ValueChanged<bool>? onFullscreenChanged;
   final bool sidebarHidden;
   final VoidCallback? onToggleSidebar;
   final VoidCallback? onPreviousChannel;
   final VoidCallback? onNextChannel;
-  final DesktopStrings strings;
   final PlayerPaneController? controller;
   final AppWindowController windowController;
   final VideoPlayerPortFactory playerFactory;
@@ -574,7 +574,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     } on Object {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Full screen is unavailable.')),
+        SnackBar(content: Text(context.tr('Full screen is unavailable.'))),
       );
     }
   }
@@ -639,6 +639,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   Widget build(BuildContext context) {
     final channel = widget.channel;
     if (channel == null) {
+      final resume = widget.resumeChannel;
       return CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
@@ -651,14 +652,13 @@ class _PlayerPaneState extends State<PlayerPane> {
           child: Listener(
             behavior: HitTestBehavior.opaque,
             onPointerDown: (_) => _focusNode.requestFocus(),
-            child: _EmptyPlayer(
-              resumeChannel: widget.resumeChannel,
-              resumeSchedule: widget.resumeSchedule,
+            child: IdleStage(
+              resume: resume == null
+                  ? null
+                  : (channel: resume, schedule: widget.resumeSchedule),
               onResume: widget.onResume,
-              featuredChannels: widget.featuredChannels,
-              quickChannels: widget.quickChannels,
+              favorites: widget.favorites,
               onSelectChannel: widget.onSelectChannel,
-              strings: widget.strings,
             ),
           ),
         ),
@@ -712,55 +712,10 @@ class _PlayerPaneState extends State<PlayerPane> {
                       child: player.buildView(fit: _fit),
                     ),
                   if (_player == null || _opening)
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: KlipaColors.inkRaised.withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(KlipaRadius.card),
-                          border: Border.all(color: KlipaColors.borderStrong),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const DesktopTallyLoader(size: 18),
-                            const SizedBox(width: 12),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    channel.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: KlipaColors.foreground,
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    _reconnecting ? 'Reconnecting…' : 'Tuning…',
-                                    style: const TextStyle(
-                                      color: KlipaColors.foregroundMuted,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _Opening(channel: channel, reconnecting: _reconnecting),
                   if (_error case final error?)
                     _PlayerError(
-                      message: error,
+                      message: context.tr(error),
                       onRetry: () => _requestOpen(channel),
                       onNextChannel: widget.onNextChannel == null
                           ? null
@@ -781,10 +736,11 @@ class _PlayerPaneState extends State<PlayerPane> {
                           duration: const Duration(milliseconds: 180),
                           child: PlaybackControlBar(
                             channelName: channel.name,
+                            programme: widget.programme,
                             playing: _playing,
                             buffering: _buffering,
                             reconnecting: _reconnecting,
-                            showStatus: _error == null,
+                            showStatus: _error == null && !_opening,
                             muted: _muted,
                             volume: _muted ? 0 : _volume,
                             fit: _fit,
@@ -821,1159 +777,44 @@ class _PlayerPaneState extends State<PlayerPane> {
   }
 }
 
-class _EmptyPlayer extends StatelessWidget {
-  const _EmptyPlayer({
-    this.resumeChannel,
-    this.resumeSchedule,
-    this.onResume,
-    this.featuredChannels = const [],
-    this.quickChannels = const [],
-    this.onSelectChannel,
-    this.strings = const DesktopStrings('en'),
-  });
-
-  final Channel? resumeChannel;
-  final ChannelSchedule? resumeSchedule;
-  final VoidCallback? onResume;
-  final List<FeaturedChannelItem> featuredChannels;
-  final List<Channel> quickChannels;
-  final ValueChanged<Channel>? onSelectChannel;
-  final DesktopStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasGrid = featuredChannels.length >= 2 && onSelectChannel != null;
-    final hasLivingStage = resumeChannel != null || hasGrid;
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(color: KlipaColors.inkRaised),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Subtle warm broadcast top ambient light matching Klipa's On Air studio feel.
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.15, -1.05),
-                  radius: 1.25,
-                  colors: [
-                    KlipaColors.tally.withValues(alpha: 0.11),
-                    const Color(0xFF1A2233).withValues(alpha: 0.08),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.45, 1.0],
-                ),
-              ),
-            ),
-          ),
-          Column(
-            children: [
-              Expanded(
-                child: hasLivingStage
-                    ? SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(26, 24, 26, 22),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1080),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (resumeChannel case final channel?) ...[
-                                  _DesktopCinemaHero(
-                                    channel: channel,
-                                    schedule: resumeSchedule,
-                                    strings: strings,
-                                    onResume: onResume,
-                                  ),
-                                ] else ...[
-                                  _IdleStageHeader(
-                                    title: strings.chooseChannel,
-                                    liveLabel: strings.liveBadge,
-                                  ),
-                                ],
-                                if (hasGrid) ...[
-                                  const SizedBox(height: 24),
-                                  _LiveSpotlightGrid(
-                                    heading: strings.liveInFavorites,
-                                    items: featuredChannels,
-                                    strings: strings,
-                                    onSelectChannel: onSelectChannel!,
-                                  ),
-                                ] else if (quickChannels.isNotEmpty &&
-                                    onSelectChannel != null) ...[
-                                  const SizedBox(height: 24),
-                                  Text(
-                                    strings.quickPick.toUpperCase(),
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: KlipaColors.foregroundDim,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 1.0,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final ch in quickChannels)
-                                        _QuickChannelPill(
-                                          channel: ch,
-                                          onTap: () => onSelectChannel!(ch),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 32,
-                            vertical: 28,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 440),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 64,
-                                  height: 64,
-                                  decoration: BoxDecoration(
-                                    color: KlipaColors.inkSurface,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color: KlipaColors.tally.withValues(
-                                        alpha: 0.30,
-                                      ),
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.live_tv_rounded,
-                                    size: 28,
-                                    color: KlipaColors.tally,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  strings.chooseChannel,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: KlipaColors.foreground,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-              ),
-              _IdleBottomBar(
-                resumeChannel: resumeChannel,
-                onResume: onResume,
-                strings: strings,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IdleStageHeader extends StatelessWidget {
-  const _IdleStageHeader({required this.title, required this.liveLabel});
-
-  final String title;
-  final String liveLabel;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: KlipaColors.inkSurface,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: KlipaColors.tally.withValues(alpha: 0.34)),
-        ),
-        child: const Icon(
-          Icons.live_tv_rounded,
-          size: 21,
-          color: KlipaColors.tally,
-        ),
-      ),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: KlipaColors.tally,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  liveLabel.toUpperCase(),
-                  style: const TextStyle(
-                    color: KlipaColors.tally,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: KlipaColors.foreground,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
-}
-
-/// Widescreen cinema hero banner anchoring the living desktop home stage.
-/// Renders programme artwork when present (with a dark left scrim) or an
-/// atmospheric broadcast studio backdrop so the right pane always feels alive.
-class _DesktopCinemaHero extends StatelessWidget {
-  const _DesktopCinemaHero({
-    required this.channel,
-    required this.schedule,
-    required this.strings,
-    required this.onResume,
-  });
+class _Opening extends StatelessWidget {
+  const _Opening({required this.channel, required this.reconnecting});
 
   final Channel channel;
-  final ChannelSchedule? schedule;
-  final DesktopStrings strings;
-  final VoidCallback? onResume;
+  final bool reconnecting;
 
   @override
-  Widget build(BuildContext context) {
-    final current = schedule?.current;
-    final now = DateTime.now().toUtc();
-    final progress = _programmeProgress(current, now) ?? 0.56;
-    final remaining = _programmeRemainingMinutes(current, now);
-    final accent = _channelStudioTint(channel.name);
-    final headline = current != null && current.title.trim().isNotEmpty
-        ? '${channel.name} · ${current.title}'
-        : channel.name;
-    final timeMeta = current != null
-        ? _formatWindow(current.startUtc, current.endUtc)
-        : null;
-    final subtitleParts = <String>[
-      ?timeMeta,
-      if (remaining != null && remaining > 0) strings.minutesLeft(remaining),
-      if (timeMeta == null &&
-          channel.group != null &&
-          channel.group!.trim().isNotEmpty)
-        channel.group!,
-    ];
-
-    return Tooltip(
-      message: strings.resumeChannel(channel.name),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const Key('resume-last-channel'),
-          onTap: onResume,
-          hoverColor: Colors.white.withValues(alpha: 0.03),
-          child: Container(
-            height: 256,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.48),
-                  blurRadius: 34,
-                  spreadRadius: -14,
-                  offset: const Offset(0, 18),
-                ),
-                BoxShadow(
-                  color: KlipaColors.tally.withValues(alpha: 0.10),
-                  blurRadius: 36,
-                  spreadRadius: -18,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _HeroBackdrop(
-                    artworkUrl: current?.artworkUrl,
-                    tint: accent,
-                    channelName: channel.name,
-                  ),
-                  // Deep editorial left scrim melting seamlessly into the backdrop.
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          Color(0xF50B0C0F),
-                          Color(0xDA0B0C0F),
-                          Color(0x700B0C0F),
-                          Color(0x220B0C0F),
-                        ],
-                        stops: [0.0, 0.44, 0.74, 1.0],
-                      ),
-                    ),
-                  ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [
-                          Color(0xD8090A0D),
-                          Color(0x18090A0D),
-                          Colors.transparent,
-                        ],
-                        stops: [0.0, 0.45, 1.0],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 22, 26, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.48),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: KlipaColors.tally.withValues(
-                                    alpha: 0.48,
-                                  ),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: KlipaColors.tally,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: KlipaColors.tally.withValues(
-                                            alpha: 0.75,
-                                          ),
-                                          blurRadius: 8,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Text(
-                                    '${strings.continueWatching.toUpperCase()} · ${strings.liveBadge.toUpperCase()}',
-                                    style: const TextStyle(
-                                      color: KlipaColors.foreground,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.85,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (channel.group case final group?
-                                when group.trim().isNotEmpty) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.12),
-                                  ),
-                                ),
-                                child: Text(
-                                  group,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: KlipaColors.foregroundMuted,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const Spacer(),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 620),
-                          child: Text(
-                            headline,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 27,
-                              height: 1.14,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.6,
-                            ),
-                          ),
-                        ),
-                        if (subtitleParts.isNotEmpty) ...[
-                          const SizedBox(height: 7),
-                          Text(
-                            subtitleParts.join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: KlipaColors.foregroundMuted,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: KlipaColors.tallyFill,
-                                borderRadius: BorderRadius.circular(999),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: KlipaColors.tally.withValues(
-                                      alpha: 0.42,
-                                    ),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.play_arrow_rounded,
-                                    size: 20,
-                                    color: KlipaColors.onTally,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    strings.watchNow,
-                                    style: const TextStyle(
-                                      color: KlipaColors.onTally,
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.1,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Full-width bottom live progress bar.
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: SizedBox(
-                      height: 4,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          ColoredBox(
-                            color: Colors.white.withValues(alpha: 0.14),
-                          ),
-                          FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: progress.clamp(0.05, 1.0),
-                            child: const ColoredBox(color: KlipaColors.tally),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroBackdrop extends StatelessWidget {
-  const _HeroBackdrop({
-    required this.artworkUrl,
-    required this.tint,
-    required this.channelName,
-  });
-
-  final String? artworkUrl;
-  final Color tint;
-  final String channelName;
-
-  @override
-  Widget build(BuildContext context) {
-    final fallback = _StudioGradientBackdrop(
-      tint: tint,
-      monogram: _channelMonogram(channelName),
-    );
-    final url = artworkUrl?.trim();
-    if (url == null || url.isEmpty) return fallback;
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      alignment: Alignment.centerRight,
-      errorBuilder: (_, _, _) => fallback,
-    );
-  }
-}
-
-class _StudioGradientBackdrop extends StatelessWidget {
-  const _StudioGradientBackdrop({required this.tint, required this.monogram});
-
-  final Color tint;
-  final String monogram;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          const Color(0xFF10131A),
-          Color.lerp(const Color(0xFF131823), tint, 0.36)!,
-          Color.lerp(const Color(0xFF171316), KlipaColors.tally, 0.18)!,
-        ],
-      ),
-    ),
-    child: Stack(
-      fit: StackFit.expand,
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0.75, -0.35),
-              radius: 0.95,
-              colors: [tint.withValues(alpha: 0.42), Colors.transparent],
-            ),
+        ChannelLogo(channel: channel, size: 64),
+        const SizedBox(height: 16),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Text(
+            channel.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0.92, 0.82),
-              radius: 0.72,
-              colors: [
-                KlipaColors.tally.withValues(alpha: 0.24),
-                Colors.transparent,
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          right: 34,
-          bottom: 24,
-          child: IgnorePointer(
-            child: Text(
-              monogram,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.08),
-                fontSize: 96,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -3,
-                height: 1.0,
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _LiveSpotlightGrid extends StatelessWidget {
-  const _LiveSpotlightGrid({
-    required this.heading,
-    required this.items,
-    required this.strings,
-    required this.onSelectChannel,
-  });
-
-  final String heading;
-  final List<FeaturedChannelItem> items;
-  final DesktopStrings strings;
-  final ValueChanged<Channel> onSelectChannel;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(
-              color: KlipaColors.tally,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            heading,
-            style: const TextStyle(
-              color: KlipaColors.foreground,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 740
-              ? 3
-              : (constraints.maxWidth >= 430 ? 2 : 1);
-          const gap = 12.0;
-          final tileWidth =
-              (constraints.maxWidth - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final item in items)
-                SizedBox(
-                  width: tileWidth,
-                  child: _LiveSpotlightCard(
-                    item: item,
-                    strings: strings,
-                    onTap: () => onSelectChannel(item.channel),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    ],
-  );
-}
-
-class _LiveSpotlightCard extends StatelessWidget {
-  const _LiveSpotlightCard({
-    required this.item,
-    required this.strings,
-    required this.onTap,
-  });
-
-  final FeaturedChannelItem item;
-  final DesktopStrings strings;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final channel = item.channel;
-    final current = item.schedule?.current;
-    final now = DateTime.now().toUtc();
-    final progress = _programmeProgress(current, now);
-    final remaining = _programmeRemainingMinutes(current, now);
-    final tint = _channelStudioTint(channel.name);
-    final showTitle = current != null && current.title.trim().isNotEmpty
-        ? current.title
-        : (channel.group != null && channel.group!.trim().isNotEmpty
-              ? channel.group!
-              : strings.liveBadge);
-
-    return Material(
-      color: KlipaColors.inkSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: KlipaColors.borderStrong),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: KlipaColors.inkHover,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              _SpotlightThumbnail(
-                artworkUrl: current?.artworkUrl,
-                channelName: channel.name,
-                tint: tint,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            channel.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: KlipaColors.foregroundDim,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (remaining != null && remaining > 0) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            strings.minutesLeft(remaining),
-                            style: const TextStyle(
-                              color: KlipaColors.foregroundDim,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      showTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: KlipaColors.foreground,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.15,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: SizedBox(
-                        height: 3,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ColoredBox(
-                              color: Colors.white.withValues(alpha: 0.10),
-                            ),
-                            FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: (progress ?? 0.38).clamp(0.08, 1.0),
-                              child: const ColoredBox(color: KlipaColors.tally),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SpotlightThumbnail extends StatelessWidget {
-  const _SpotlightThumbnail({
-    required this.artworkUrl,
-    required this.channelName,
-    required this.tint,
-  });
-
-  final String? artworkUrl;
-  final String channelName;
-  final Color tint;
-
-  @override
-  Widget build(BuildContext context) {
-    final fallback = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.lerp(KlipaColors.inkRaised, tint, 0.45)!,
-            KlipaColors.ink,
-          ],
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        _channelMonogram(channelName),
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.82),
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-        ),
-      ),
-    );
-
-    final url = artworkUrl?.trim();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: 82,
-        height: 54,
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (url != null && url.isNotEmpty)
-              Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => fallback,
-              )
-            else
-              fallback,
-            Positioned(
-              left: 5,
-              top: 5,
-              child: Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: KlipaColors.tally,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: KlipaColors.tally.withValues(alpha: 0.7),
-                      blurRadius: 6,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _IdleBottomBar extends StatelessWidget {
-  const _IdleBottomBar({
-    required this.resumeChannel,
-    required this.onResume,
-    required this.strings,
-  });
-
-  final Channel? resumeChannel;
-  final VoidCallback? onResume;
-  final DesktopStrings strings;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-    decoration: BoxDecoration(
-      color: KlipaColors.ink.withValues(alpha: 0.72),
-      border: const Border(top: BorderSide(color: KlipaColors.border)),
-    ),
-    child: Row(
-      children: [
-        if (resumeChannel != null && onResume != null) ...[
-          Material(
-            color: KlipaColors.inkSurface,
-            shape: const CircleBorder(
-              side: BorderSide(color: KlipaColors.borderStrong),
-            ),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onResume,
-              child: const SizedBox(
-                width: 28,
-                height: 28,
-                child: Icon(
-                  Icons.play_arrow_rounded,
-                  size: 17,
-                  color: KlipaColors.foreground,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-        ],
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: KlipaColors.tally.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: KlipaColors.tally.withValues(alpha: 0.36),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: KlipaColors.tally,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                strings.liveBadge.toUpperCase(),
-                style: const TextStyle(
-                  color: KlipaColors.tally,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 14,
-              runSpacing: 6,
-              children: [
-                _ShortcutHint(keys: 'Space', label: strings.shortcutPlayPause),
-                _ShortcutHint(keys: 'F', label: strings.shortcutFullscreen),
-                _ShortcutHint(keys: 'B', label: strings.shortcutSidebar),
-                _ShortcutHint(
-                  icon: Icons.swap_vert_rounded,
-                  label: strings.shortcutZap,
-                ),
-                _ShortcutHint(keys: 'Ctrl+F', label: strings.shortcutSearch),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-double? _programmeProgress(Programme? programme, DateTime nowUtc) {
-  if (programme == null) return null;
-  final total = programme.endUtc.difference(programme.startUtc).inSeconds;
-  if (total <= 0) return null;
-  final elapsed = nowUtc.difference(programme.startUtc).inSeconds;
-  return (elapsed / total).clamp(0.0, 1.0);
-}
-
-int? _programmeRemainingMinutes(Programme? programme, DateTime nowUtc) {
-  if (programme == null) return null;
-  final diff = programme.endUtc.difference(nowUtc).inMinutes;
-  return diff > 0 ? diff : null;
-}
-
-String _formatWindow(DateTime startUtc, DateTime endUtc) {
-  String hhmm(DateTime utc) {
-    final local = utc.toLocal();
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
-
-  return '${hhmm(startUtc)} – ${hhmm(endUtc)}';
-}
-
-String _channelMonogram(String name) {
-  final words = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty)
-      .toList();
-  if (words.isEmpty) return 'TV';
-  if (words.length == 1) {
-    final chars = words.first.characters;
-    return chars.take(2).toString().toUpperCase();
-  }
-  return '${words[0].characters.first}${words[1].characters.first}'
-      .toUpperCase();
-}
-
-Color _channelStudioTint(String seed) {
-  const palette = <Color>[
-    Color(0xFF28559A), // broadcast cobalt
-    Color(0xFF8C3B2B), // cinema amber-rust
-    Color(0xFF256B5E), // studio teal
-    Color(0xFF5A4086), // twilight violet
-    Color(0xFF7D5524), // warm bronze
-    Color(0xFF2B627A), // deep slate-cyan
-  ];
-  var hash = 0;
-  for (final code in seed.codeUnits) {
-    hash = ((hash * 31) + code) & 0x7fffffff;
-  }
-  return palette[hash % palette.length];
-}
-
-class _QuickChannelPill extends StatelessWidget {
-  const _QuickChannelPill({required this.channel, required this.onTap});
-
-  final Channel channel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: KlipaColors.inkSurface,
-    shape: StadiumBorder(side: BorderSide(color: KlipaColors.border)),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      hoverColor: KlipaColors.inkHover,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-        child: Row(
+        const SizedBox(height: 10),
+        Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: KlipaColors.inkRaised,
-                shape: BoxShape.circle,
-                border: Border.all(color: KlipaColors.border),
-              ),
-              child: Text(
-                channel.name.characters.first.toUpperCase(),
-                style: const TextStyle(
-                  color: KlipaColors.foreground,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+            const DesktopTallyLoader(size: 16),
             const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 140),
-              child: Text(
-                channel.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: KlipaColors.foreground,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+            Text(
+              reconnecting
+                  ? context.strings.reconnecting
+                  : context.strings.tuning,
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
         ),
-      ),
+      ],
     ),
-  );
-}
-
-class _ShortcutHint extends StatelessWidget {
-  const _ShortcutHint({this.keys, this.icon, required this.label});
-
-  final String? keys;
-  final IconData? icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: KlipaColors.inkSurface,
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: KlipaColors.borderStrong),
-        ),
-        child: icon != null
-            ? Icon(icon, size: 13, color: KlipaColors.foregroundMuted)
-            : Text(
-                keys ?? '',
-                style: const TextStyle(
-                  color: KlipaColors.foregroundMuted,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-      ),
-      const SizedBox(width: 5),
-      Text(
-        label,
-        style: const TextStyle(
-          color: KlipaColors.foregroundDim,
-          fontSize: 11.5,
-        ),
-      ),
-    ],
   );
 }
 
@@ -1993,41 +834,18 @@ class _PlayerError extends StatelessWidget {
     color: Colors.black.withValues(alpha: 0.84),
     child: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Container(
-          margin: const EdgeInsets.all(24),
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
           padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: KlipaColors.inkRaised,
-            borderRadius: BorderRadius.circular(KlipaRadius.card),
-            border: Border.all(color: KlipaColors.borderStrong),
-          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: KlipaColors.danger.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(KlipaRadius.control),
-                  border: Border.all(
-                    color: KlipaColors.danger.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: const Icon(
-                  Icons.warning_amber_rounded,
-                  size: 24,
-                  color: KlipaColors.danger,
-                ),
-              ),
-              const SizedBox(height: 16),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: KlipaColors.foreground,
-                  fontSize: 14.5,
+                  fontSize: 15,
                   height: 1.45,
                 ),
               ),
@@ -2037,17 +855,15 @@ class _PlayerError extends StatelessWidget {
                 runSpacing: 10,
                 alignment: WrapAlignment.center,
                 children: [
-                  FilledButton.icon(
+                  FilledButton(
                     onPressed: onRetry,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Try again'),
+                    child: Text(context.strings.tryAgain),
                   ),
                   if (onNextChannel case final onNext?)
-                    OutlinedButton.icon(
+                    OutlinedButton(
                       key: const Key('error-next-channel'),
                       onPressed: onNext,
-                      icon: const Icon(Icons.skip_next_rounded, size: 18),
-                      label: const Text('Next channel'),
+                      child: Text(context.strings.nextChannel),
                     ),
                 ],
               ),

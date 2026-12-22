@@ -14,6 +14,7 @@ import 'package:klipa_player_windows/domain/channel_identity.dart';
 import 'package:klipa_player_windows/domain/library_navigation.dart';
 import 'package:klipa_player_windows/domain/library_source.dart';
 import 'package:klipa_player_windows/domain/playlist_source.dart';
+import 'package:klipa_player_windows/features/library/channel_browser.dart';
 import 'package:klipa_player_windows/features/library/connect_controller.dart';
 import 'package:klipa_player_windows/features/library/library_controller.dart';
 
@@ -86,7 +87,6 @@ void main() {
 
       expect(relay.requests, 1);
       expect(find.text('Connected'), findsOneWidget);
-      expect(find.text('Version 1'), findsOneWidget);
       expect(
         find.byKey(const Key('connect-recovery-code-text')),
         findsOneWidget,
@@ -115,7 +115,7 @@ void main() {
       // Disconnect requires confirmation and keeps server untouched.
       await tester.tap(find.byKey(const Key('connect-disconnect')));
       await tester.pumpAndSettle();
-      expect(find.text('Disconnect this desktop?'), findsOneWidget);
+      expect(find.text('Disconnect this computer?'), findsOneWidget);
       await tester.tap(find.text('Disconnect'));
       await tester.pumpAndSettle();
       expect(find.text('Connected'), findsNothing);
@@ -208,7 +208,13 @@ void main() {
       // Close dialog and confirm the synced channel now renders in the library.
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
-      expect(find.text('Phone News HD'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ChannelBrowser),
+          matching: find.text('Phone News HD'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Phone IPTV'), findsOneWidget);
 
       // Re-open Connect from expanded rail, disconnect, then verify Replace
@@ -424,7 +430,13 @@ void main() {
       expect(find.text('Connected'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
-      expect(find.text('Phone News HD'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ChannelBrowser),
+          matching: find.text('Phone News HD'),
+        ),
+        findsOneWidget,
+      );
 
       // Disconnect, uncheck merge, QR join again -> Replace confirmation fires!
       await tester.tap(find.byKey(const Key('open-klipa-connect-expanded')));

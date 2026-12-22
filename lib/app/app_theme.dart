@@ -25,19 +25,22 @@ abstract final class KlipaColors {
   static const warning = Color(0xFFFFC53D);
   static const live = tally;
   static const danger = Color(0xFFFF5A69);
+
+  /// Behind logos that are dark marks on a clear background.
+  static const logoPlate = Color(0xFFE4E3DF);
+
   static const border = Color(0x17FFFFFF);
   static const borderStrong = Color(0x29FFFFFF);
 }
 
 abstract final class KlipaRadius {
   static const chip = 6.0;
-  static const control = 12.0;
-  static const card = 20.0;
+  static const control = 10.0;
+  static const card = 16.0;
 }
 
 ThemeData buildKlipaTheme() {
   const fontFallback = <String>[
-    'Inter',
     'Segoe UI',
     'Ubuntu',
     'Cantarell',
@@ -53,6 +56,10 @@ ThemeData buildKlipaTheme() {
     onSurface: KlipaColors.foreground,
     surfaceContainerHighest: KlipaColors.inkHover,
     outline: KlipaColors.borderStrong,
+    outlineVariant: KlipaColors.border,
+    secondaryContainer: KlipaColors.inkHover,
+    onSecondaryContainer: KlipaColors.foreground,
+    onSurfaceVariant: KlipaColors.foregroundMuted,
     error: KlipaColors.danger,
     onError: KlipaColors.onTally,
   );
@@ -62,34 +69,60 @@ ThemeData buildKlipaTheme() {
     scaffoldBackgroundColor: KlipaColors.ink,
     fontFamily: 'Inter',
     fontFamilyFallback: fontFallback,
-    dividerColor: KlipaColors.border,
+    dividerTheme: const DividerThemeData(
+      color: KlipaColors.border,
+      thickness: 1,
+      space: 1,
+    ),
     splashFactory: NoSplash.splashFactory,
     textTheme: const TextTheme(
       displaySmall: TextStyle(
         color: KlipaColors.foreground,
-        fontSize: 32,
-        height: 1.12,
+        fontSize: 26,
+        height: 1.2,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.9,
+        letterSpacing: -0.5,
       ),
       headlineSmall: TextStyle(
         color: KlipaColors.foreground,
-        fontSize: 20,
+        fontSize: 18,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
+        letterSpacing: -0.2,
       ),
       titleMedium: TextStyle(
         color: KlipaColors.foreground,
         fontSize: 15,
         fontWeight: FontWeight.w600,
+        letterSpacing: 0,
       ),
-      bodyMedium: TextStyle(color: KlipaColors.foregroundMuted, height: 1.45),
-      bodySmall: TextStyle(color: KlipaColors.foregroundDim, height: 1.4),
-      labelLarge: TextStyle(fontWeight: FontWeight.w600),
+      bodyLarge: TextStyle(
+        color: KlipaColors.foreground,
+        fontSize: 14,
+        letterSpacing: 0,
+      ),
+      bodyMedium: TextStyle(
+        color: KlipaColors.foregroundMuted,
+        fontSize: 13.5,
+        height: 1.45,
+        letterSpacing: 0,
+      ),
+      bodySmall: TextStyle(
+        color: KlipaColors.foregroundDim,
+        fontSize: 12.5,
+        height: 1.4,
+        letterSpacing: 0,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: KlipaColors.inkRaised,
+      fillColor: KlipaColors.inkSurface,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       hintStyle: const TextStyle(color: KlipaColors.foregroundDim),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(KlipaRadius.control),
@@ -108,7 +141,18 @@ ThemeData buildKlipaTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: KlipaColors.tallyFill,
         foregroundColor: KlipaColors.onTally,
-        minimumSize: const Size(0, 44),
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KlipaRadius.control),
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: KlipaColors.foreground,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KlipaRadius.control),
         ),
@@ -117,23 +161,95 @@ ThemeData buildKlipaTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: KlipaColors.foreground,
-        minimumSize: const Size(0, 44),
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         side: const BorderSide(color: KlipaColors.borderStrong),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KlipaRadius.control),
         ),
       ),
     ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        foregroundColor: KlipaColors.foregroundMuted,
+        selectedForegroundColor: KlipaColors.foreground,
+        selectedBackgroundColor: KlipaColors.inkHover,
+        side: const BorderSide(color: KlipaColors.borderStrong),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KlipaRadius.control),
+        ),
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: KlipaColors.foregroundMuted,
+      linearTrackColor: KlipaColors.border,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: KlipaColors.inkSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KlipaRadius.control),
+        side: const BorderSide(color: KlipaColors.borderStrong),
+      ),
+      labelTextStyle: const WidgetStatePropertyAll(
+        TextStyle(color: KlipaColors.foreground, fontSize: 13.5),
+      ),
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: const WidgetStatePropertyAll(KlipaColors.inkSurface),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(6),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 6),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KlipaRadius.control),
+            side: const BorderSide(color: KlipaColors.borderStrong),
+          ),
+        ),
+      ),
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: MenuItemButton.styleFrom(
+        foregroundColor: KlipaColors.foreground,
+        iconColor: KlipaColors.foregroundMuted,
+        disabledForegroundColor: KlipaColors.foregroundDim,
+        minimumSize: const Size(220, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13.5),
+        iconSize: 18,
+        shape: const RoundedRectangleBorder(),
+      ),
+    ),
+    focusColor: KlipaColors.tallySoft,
     sliderTheme: SliderThemeData(
-      activeTrackColor: KlipaColors.tally,
+      activeTrackColor: KlipaColors.foreground,
       inactiveTrackColor: KlipaColors.borderStrong,
       thumbColor: KlipaColors.foreground,
-      overlayColor: KlipaColors.tallySoft,
+      overlayColor: KlipaColors.border,
       trackHeight: 3,
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: KlipaColors.inkRaised,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: const TextStyle(
+        fontFamily: 'Inter',
+        color: KlipaColors.foreground,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+      ),
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Inter',
+        color: KlipaColors.foregroundMuted,
+        fontSize: 13.5,
+        height: 1.45,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(KlipaRadius.card),
         side: const BorderSide(color: KlipaColors.borderStrong),
@@ -150,12 +266,12 @@ ThemeData buildKlipaTheme() {
   );
 }
 
-/// Calm 3-bar signal pulse replacing generic Material spinning circles.
+/// Three bars that rise and fall while something loads.
 class DesktopTallyLoader extends StatefulWidget {
   const DesktopTallyLoader({
     super.key,
     this.size = 20,
-    this.color = KlipaColors.tally,
+    this.color = KlipaColors.foregroundMuted,
   });
 
   final double size;
@@ -235,67 +351,17 @@ class _DesktopTallyLoaderState extends State<DesktopTallyLoader>
   }
 }
 
-/// Smooth left-to-right skeleton sheen for desktop loading states.
-class DesktopSkeletonSheen extends StatefulWidget {
-  const DesktopSkeletonSheen({super.key, required this.child});
+/// Marks the channel that is playing. The only orange in the lists.
+class LiveDot extends StatelessWidget {
+  const LiveDot({super.key, this.color = KlipaColors.live});
 
-  final Widget child;
+  final Color color;
 
   @override
-  State<DesktopSkeletonSheen> createState() => _DesktopSkeletonSheenState();
-}
-
-class _DesktopSkeletonSheenState extends State<DesktopSkeletonSheen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 6,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    ),
   );
-  bool _reduced = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (_reduced) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      unawaited(_controller.repeat());
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final child = ExcludeSemantics(child: widget.child);
-    if (_reduced) return child;
-    const base = KlipaColors.inkSurface;
-    const highlight = Color(0xFF282D37);
-    return AnimatedBuilder(
-      animation: _controller,
-      child: child,
-      builder: (_, child) {
-        final travel = -0.6 + 1.8 * _controller.value;
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) => LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: const [base, highlight, base],
-            stops: [
-              (travel - 0.2).clamp(0.0, 1.0),
-              travel.clamp(0.0, 1.0),
-              (travel + 0.2).clamp(0.0, 1.0),
-            ],
-          ).createShader(bounds),
-          child: child,
-        );
-      },
-    );
-  }
 }

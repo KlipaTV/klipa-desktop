@@ -62,7 +62,7 @@ void main() {
       ),
     );
 
-    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
     expect(find.text('Klipa News'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsOneWidget);
     expect(find.byTooltip('Mute'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
     );
 
     expect(find.byTooltip('Play'), findsOneWidget);
-    expect(find.text('BUFFERING'), findsOneWidget);
+    expect(find.text('Buffering…'), findsOneWidget);
     expect(find.byTooltip('Unmute'), findsOneWidget);
     expect(find.byTooltip('Fit video'), findsOneWidget);
     expect(find.byTooltip('Exit full screen'), findsOneWidget);
@@ -137,7 +137,7 @@ void main() {
       ),
     );
 
-    expect(find.text('RECONNECTING'), findsOneWidget);
-    expect(find.text('BUFFERING'), findsNothing);
+    expect(find.text('Reconnecting…'), findsOneWidget);
+    expect(find.text('Buffering…'), findsNothing);
   });
 }

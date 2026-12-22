@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:klipa_player_windows/app/app_theme.dart';
 import 'package:klipa_player_windows/app/klipa_player_app.dart';
+import 'package:klipa_player_windows/core/app_version.dart';
 import 'package:klipa_player_windows/data/library_store.dart';
 import 'package:klipa_player_windows/data/source_transfer_service.dart';
 import 'package:klipa_player_windows/domain/channel.dart';
 import 'package:klipa_player_windows/domain/library_source.dart';
 import 'package:klipa_player_windows/domain/playlist_source.dart';
+import 'package:klipa_player_windows/features/library/channel_browser.dart';
 import 'package:klipa_player_windows/features/library/library_controller.dart';
 import 'package:klipa_player_windows/features/library/library_state.dart';
 
@@ -92,7 +94,7 @@ void main() {
     expect(find.text('Signing in and importing channels…'), findsOneWidget);
   });
 
-  testWidgets('success notice counts down for three seconds then disappears', (
+  testWidgets('a success notice leaves by itself after five seconds', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -105,9 +107,8 @@ void main() {
     );
 
     expect(find.text('Imported 42 channels.'), findsOneWidget);
-    expect(find.byKey(const Key('notice-countdown')), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 4));
     expect(find.text('Imported 42 channels.'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 1100));
@@ -147,12 +148,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byKey(const Key('source-all')), findsOneWidget);
-    expect(
-      find.byKey(const Key('open-klipa-website-expanded')),
-      findsOneWidget,
-    );
-    // Out until klipa.tv/support/ is live.
-    expect(find.text('Support Klipa'), findsNothing);
+    await tester.tap(find.byKey(const Key('more-menu')));
+    await tester.pump();
+    expect(find.byKey(const Key('open-klipa-website')), findsOneWidget);
+    expect(find.text('Klipa Player $klipaPlayerVersion'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('more-menu')));
+    await tester.pump();
+    expect(find.byKey(const Key('open-klipa-website')), findsNothing);
 
     await tester.tapAt(const Offset(1000, 400));
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
@@ -185,7 +187,7 @@ void main() {
       );
       expect(checkbox.value, isFalse);
       expect(
-        find.textContaining('does not proxy or validate every nested'),
+        find.textContaining('Its streams decide which servers'),
         findsOneWidget,
       );
     },
@@ -201,7 +203,7 @@ void main() {
 
     expect(find.text('Open trusted playlist?'), findsOneWidget);
     expect(
-      find.textContaining('does not proxy or validate every nested'),
+      find.textContaining('Its streams decide which servers'),
       findsOneWidget,
     );
     expect(find.byKey(const Key('confirm-local-playlist')), findsOneWidget);
@@ -225,7 +227,7 @@ void main() {
     expect(password.enableSuggestions, isFalse);
     expect(find.textContaining('HTTP exposes the login'), findsOneWidget);
     expect(
-      find.textContaining('does not proxy or validate every nested'),
+      find.textContaining('Its streams decide which servers'),
       findsOneWidget,
     );
   });
@@ -278,8 +280,17 @@ void main() {
 
     await tester.tap(find.byKey(const Key('favorites-filter')));
     await tester.pumpAndSettle();
-    expect(find.text('News One'), findsOneWidget);
-    expect(find.text('Sports One'), findsNothing);
+    Finder listed(String name) => find.descendant(
+      of: find.byType(ChannelBrowser),
+      matching: find.text(name),
+    );
+    expect(listed('News One'), findsOneWidget);
+    expect(listed('Sports One'), findsNothing);
+    // The player offers the favorite too.
+    expect(
+      find.byKey(const Key('favorite-card-fixture-News One')),
+      findsOneWidget,
+    );
     expect(find.text('1/2'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('favorite-fixture-News One')));
@@ -360,7 +371,8 @@ void main() {
     await tester.tap(find.byKey(const Key('confirm-rename-source')));
     await tester.pumpAndSettle();
     expect(_ManagementFixtureController.renamedSource, ('two', 'Renamed two'));
-    expect(find.text('Renamed two'), findsOneWidget);
+    // In the rail and as the heading of the filtered list.
+    expect(find.text('Renamed two'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Manage Renamed two'));
     await tester.pumpAndSettle();

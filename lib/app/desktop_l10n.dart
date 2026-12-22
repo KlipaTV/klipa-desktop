@@ -1,6 +1,9 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'desktop_l10n_catalog.dart';
 
 /// Supported desktop interface languages, matching Klipa's 11 store locales.
 class DesktopLocaleOption {
@@ -39,11 +42,16 @@ String resolveInitialDesktopLocaleCode([String? systemCode]) {
 }
 
 class DesktopLocaleNotifier extends Notifier<String> {
+  /// The language the user picked, or null while Klipa follows the system.
+  String? get chosen => _chosen;
+  String? _chosen;
+
   @override
   String build() => resolveInitialDesktopLocaleCode();
 
   void setLocale(String code) {
     if (desktopLocales.any((o) => o.code == code)) {
+      _chosen = code;
       state = code;
     }
   }
@@ -53,7 +61,33 @@ final desktopLocaleProvider = NotifierProvider<DesktopLocaleNotifier, String>(
   DesktopLocaleNotifier.new,
 );
 
-/// Zero-dependency localized UI strings for Klipa Desktop.
+/// Hands the current [DesktopStrings] to every widget and dialog below it.
+class DesktopStringsScope extends InheritedWidget {
+  const DesktopStringsScope({
+    required this.strings,
+    required super.child,
+    super.key,
+  });
+
+  final DesktopStrings strings;
+
+  @override
+  bool updateShouldNotify(DesktopStringsScope oldWidget) =>
+      strings.code != oldWidget.strings.code;
+}
+
+extension DesktopStringsContext on BuildContext {
+  /// The interface texts; English where no [DesktopStringsScope] is set.
+  DesktopStrings get strings =>
+      dependOnInheritedWidgetOfExactType<DesktopStringsScope>()?.strings ??
+      const DesktopStrings('en');
+
+  /// Shorthand for [DesktopStrings.tr].
+  String tr(String english, [Map<String, Object> values = const {}]) =>
+      strings.tr(english, values);
+}
+
+/// Localized interface texts for Klipa Desktop.
 class DesktopStrings {
   const DesktopStrings(this.code);
 
@@ -67,6 +101,33 @@ class DesktopStrings {
   static DesktopStrings forCode(String code) => DesktopStrings(code);
 
   String _t(Map<String, String> map) => map[code] ?? map['en']!;
+
+  /// Translates [english] with [translationCatalog] and fills its `{…}`
+  /// placeholders from [values]. A message that carries one number, such as an
+  /// HTTP status, matches the entry that has `{n}` in its place. Texts without
+  /// an entry stay in English.
+  String tr(String english, [Map<String, Object> values = const {}]) {
+    var text = _fromCatalog(english);
+    if (text == null) {
+      final numbers = RegExp(r'\d+').allMatches(english).toList();
+      if (numbers.length == 1) {
+        final number = numbers.single;
+        text = _fromCatalog(
+          english.replaceRange(number.start, number.end, '{n}'),
+        )?.replaceAll('{n}', number[0]!);
+      }
+    }
+    text ??= english;
+    for (final entry in values.entries) {
+      text = text!.replaceAll('{${entry.key}}', '${entry.value}');
+    }
+    return text!;
+  }
+
+  String? _fromCatalog(String english) {
+    final language = catalogLanguages.indexOf(code);
+    return language < 0 ? null : translationCatalog[english]?[language];
+  }
 
   String get onboardingTitle => _t(const {
     'en': 'Your channels. Nothing else.',
@@ -232,34 +293,6 @@ class DesktopStrings {
     'zh': '从其他设备同步你的加密频道库',
   });
 
-  String get connectE2e => _t(const {
-    'en': 'End-to-end encrypted',
-    'es': 'Cifrado de extremo a extremo',
-    'pt': 'Criptografia de ponta a ponta',
-    'fr': 'Chiffrement de bout en bout',
-    'de': 'Ende-zu-Ende-verschlüsselt',
-    'it': 'Crittografia end-to-end',
-    'eu': 'Muturretik muturrera zifratua',
-    'pl': 'Szyfrowanie end-to-end',
-    'tr': 'Uçtan uca şifreli',
-    'ar': 'تشفير من طرف إلى طرف',
-    'zh': '端到端加密',
-  });
-
-  String get connectCardAction => _t(const {
-    'en': 'Pair with QR or code',
-    'es': 'Vincular con QR o código',
-    'pt': 'Parear com QR ou código',
-    'fr': 'Associer par QR ou code',
-    'de': 'Per QR oder Code koppeln',
-    'it': 'Abbina con QR o codice',
-    'eu': 'Lotu QR edo kodearekin',
-    'pl': 'Sparuj kodem QR lub kluczem',
-    'tr': 'QR veya kodla eşleştir',
-    'ar': 'اقتران عبر QR أو رمز',
-    'zh': '使用二维码或恢复码配对',
-  });
-
   String get connectLinkDevice => _t(const {
     'en': 'Link a device',
     'es': 'Vincular dispositivo',
@@ -356,20 +389,23 @@ class DesktopStrings {
   });
 
   String get privacyFooter => _t(const {
-    'en': 'Your library is encrypted on this desktop. No telemetry is sent.',
+    'en': 'Your library is encrypted on this computer. No telemetry is sent.',
     'es': 'Tu biblioteca se cifra en este ordenador. No se envía telemetría.',
     'pt':
-        'Sua biblioteca é criptografada neste PC. Nenhuma telemetria é enviada.',
+        'Sua biblioteca é criptografada neste computador. Nenhuma telemetria é enviada.',
     'fr':
-        'Votre bibliothèque est chiffrée sur cet ordinateur. Aucune télémétrie.',
-    'de': 'Deine Mediathek ist lokal verschlüsselt. Keine Telemetrie.',
-    'it': 'La libreria è cifrata su questo computer. Nessuna telemetria.',
+        'Votre bibliothèque est chiffrée sur cet ordinateur. Aucune télémétrie n’est envoyée.',
+    'de':
+        'Deine Mediathek ist auf diesem Computer verschlüsselt. Es wird keine Telemetrie gesendet.',
+    'it':
+        'La libreria è cifrata su questo computer. Non viene inviata telemetria.',
     'eu':
-        'Zure liburutegia ordenagailuan zifratuta dago. Ez da telemetriarik bidaltzen.',
-    'pl': 'Biblioteka jest szyfrowana lokalnie. Brak telemetrii.',
-    'tr': 'Kütüphanen bu bilgisayarda şifrelenir. Telemetri gönderilmez.',
-    'ar': 'مكتبتك مشفّرة محلياً على هذا الجهاز. لا يتم إرسال أي قياسات.',
-    'zh': '媒体库在本机加密保存，不发送任何遥测数据。',
+        'Zure liburutegia ordenagailu honetan zifratzen da. Ez da telemetriarik bidaltzen.',
+    'pl':
+        'Biblioteka jest szyfrowana na tym komputerze. Telemetria nie jest wysyłana.',
+    'tr': 'Kitaplığın bu bilgisayarda şifrelenir. Telemetri gönderilmez.',
+    'ar': 'مكتبتك مشفّرة على هذا الحاسوب. لا تُرسل أي بيانات قياس.',
+    'zh': '媒体库在此电脑上加密保存，不发送任何遥测数据。',
   });
 
   String get paste => _t(const {
@@ -415,17 +451,17 @@ class DesktopStrings {
   });
 
   String get sourcesHeading => _t(const {
-    'en': 'SOURCES',
-    'es': 'FUENTES',
-    'pt': 'FONTES',
-    'fr': 'SOURCES',
-    'de': 'QUELLEN',
-    'it': 'SORGENTI',
-    'eu': 'ITURRIAK',
-    'pl': 'ŹRÓDŁA',
-    'tr': 'KAYNAKLAR',
+    'en': 'Sources',
+    'es': 'Fuentes',
+    'pt': 'Fontes',
+    'fr': 'Sources',
+    'de': 'Quellen',
+    'it': 'Sorgenti',
+    'eu': 'Iturriak',
+    'pl': 'Źródła',
+    'tr': 'Kaynaklar',
     'ar': 'المصادر',
-    'zh': '源列表',
+    'zh': '源',
   });
 
   String get language => _t(const {
@@ -694,37 +730,23 @@ class DesktopStrings {
     'zh': '继续观看',
   });
 
-  String get quickPick => _t(const {
-    'en': 'Quick tune',
-    'es': 'Acceso rápido',
-    'pt': 'Acesso rápido',
-    'fr': 'Accès rapide',
-    'de': 'Schnellwahl',
-    'it': 'Accesso rapido',
-    'eu': 'Sarbide azkarra',
-    'pl': 'Szybki wybór',
-    'tr': 'Hızlı erişim',
-    'ar': 'وصول سريع',
-    'zh': '快速切换',
-  });
-
   String get shortcutPlayPause => _t(const {
-    'en': 'Play/Pause',
-    'es': 'Pausa',
-    'pt': 'Pausa',
-    'fr': 'Pause',
-    'de': 'Pause',
-    'it': 'Pausa',
-    'eu': 'Pausatu',
-    'pl': 'Pauza',
-    'tr': 'Oynat',
-    'ar': 'تشغيل',
-    'zh': '播放',
+    'en': 'Play or pause',
+    'es': 'Reproducir o pausar',
+    'pt': 'Reproduzir ou pausar',
+    'fr': 'Lecture ou pause',
+    'de': 'Abspielen oder Pause',
+    'it': 'Riproduci o pausa',
+    'eu': 'Erreproduzitu edo pausatu',
+    'pl': 'Odtwórz lub wstrzymaj',
+    'tr': 'Oynat veya duraklat',
+    'ar': 'تشغيل أو إيقاف',
+    'zh': '播放或暂停',
   });
 
   String get shortcutFullscreen => _t(const {
-    'en': 'Fullscreen',
-    'es': 'Pantalla',
+    'en': 'Full screen',
+    'es': 'Pantalla completa',
     'pt': 'Tela cheia',
     'fr': 'Plein écran',
     'de': 'Vollbild',
@@ -737,30 +759,30 @@ class DesktopStrings {
   });
 
   String get shortcutSidebar => _t(const {
-    'en': 'Panel',
-    'es': 'Panel',
-    'pt': 'Painel',
-    'fr': 'Panneau',
-    'de': 'Leiste',
-    'it': 'Pannello',
-    'eu': 'Panela',
-    'pl': 'Panel',
-    'tr': 'Panel',
-    'ar': 'القائمة',
-    'zh': '侧栏',
+    'en': 'Channel list',
+    'es': 'Lista de canales',
+    'pt': 'Lista de canais',
+    'fr': 'Liste des chaînes',
+    'de': 'Senderliste',
+    'it': 'Elenco canali',
+    'eu': 'Kanal-zerrenda',
+    'pl': 'Lista kanałów',
+    'tr': 'Kanal listesi',
+    'ar': 'قائمة القنوات',
+    'zh': '频道列表',
   });
 
   String get shortcutZap => _t(const {
-    'en': 'Zap',
-    'es': 'Cambiar',
-    'pt': 'Trocar',
-    'fr': 'Zapper',
-    'de': 'Zappen',
-    'it': 'Cambia',
-    'eu': 'Aldatu',
-    'pl': 'Przełącz',
-    'tr': 'Değiştir',
-    'ar': 'تنقّل',
+    'en': 'Change channel',
+    'es': 'Cambiar de canal',
+    'pt': 'Trocar de canal',
+    'fr': 'Changer de chaîne',
+    'de': 'Sender wechseln',
+    'it': 'Cambia canale',
+    'eu': 'Aldatu kanala',
+    'pl': 'Zmień kanał',
+    'tr': 'Kanal değiştir',
+    'ar': 'تغيير القناة',
     'zh': '换台',
   });
 
@@ -793,31 +815,17 @@ class DesktopStrings {
   });
 
   String get liveBadge => _t(const {
-    'en': 'LIVE',
-    'es': 'EN DIRECTO',
-    'pt': 'AO VIVO',
-    'fr': 'EN DIRECT',
-    'de': 'LIVE',
-    'it': 'IN DIRETTA',
-    'eu': 'ZUZENEAN',
-    'pl': 'NA ŻYWO',
-    'tr': 'CANLI',
+    'en': 'Live',
+    'es': 'En directo',
+    'pt': 'Ao vivo',
+    'fr': 'En direct',
+    'de': 'Live',
+    'it': 'In diretta',
+    'eu': 'Zuzenean',
+    'pl': 'Na żywo',
+    'tr': 'Canlı',
     'ar': 'مباشر',
     'zh': '直播',
-  });
-
-  String get liveInFavorites => _t(const {
-    'en': 'Live in your library',
-    'es': 'En directo en tu biblioteca',
-    'pt': 'Ao vivo na sua biblioteca',
-    'fr': 'En direct dans votre bibliothèque',
-    'de': 'Live in deiner Mediathek',
-    'it': 'In diretta nella tua libreria',
-    'eu': 'Zuzenean zure liburutegian',
-    'pl': 'Na żywo w bibliotece',
-    'tr': 'Kitaplığında canlı',
-    'ar': 'مباشر في مكتبتك',
-    'zh': '正在直播',
   });
 
   String minutesLeft(int minutes) => _t(const {

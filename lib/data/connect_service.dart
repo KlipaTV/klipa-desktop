@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../core/app_version.dart';
 import '../domain/playlist_source.dart';
 import 'connect_client.dart';
 import 'connect_crypto.dart';
@@ -34,36 +35,31 @@ class ConnectSyncException implements Exception {
   final ConnectSyncError error;
 
   String get userMessage => switch (error) {
-    ConnectSyncError.alreadyConnected =>
-      'This desktop is already connected to a household.',
-    ConnectSyncError.notConnected =>
-      'This desktop is not connected to a household.',
+    ConnectSyncError.alreadyConnected => 'This computer is already linked.',
+    ConnectSyncError.notConnected => 'This computer is not linked.',
     ConnectSyncError.invalidCode =>
-      'Enter a valid 52-character recovery code or Klipa Connect QR link.',
+      'That recovery code or QR link is not valid.',
     ConnectSyncError.householdNotFound =>
-      'No household was found for that recovery code. Check the code and try again.',
+      'No synced library was found for that code. Check it and try again.',
     ConnectSyncError.householdDeletedOnServer =>
-      'This household was deleted from the server. Disconnect this desktop to keep your local library or create a new household.',
+      'The synced copy was deleted from the server. Disconnect this computer, then start syncing again if you want a new one.',
     ConnectSyncError.unauthorized =>
-      'The server rejected the household key. Check your recovery code.',
+      'The server did not accept this recovery code.',
     ConnectSyncError.disabled =>
-      'Klipa Connect is temporarily unavailable. Try again in a moment.',
-    ConnectSyncError.payloadTooLarge =>
-      'Your library exceeds the encrypted sync size limit.',
+      'Klipa Connect is unavailable right now. Try again in a moment.',
+    ConnectSyncError.payloadTooLarge => 'Your library is too large to sync.',
     ConnectSyncError.sourceLimitExceeded =>
-      'Merging would exceed this desktop’s 20-source limit. Remove a source or choose Replace instead.',
+      'Merging would pass the limit of 20 sources. Remove one, or replace this library instead.',
     ConnectSyncError.rateLimited =>
       'Too many sync requests. Wait a minute and try again.',
-    ConnectSyncError.capacity =>
-      'The sync server is at capacity right now. Try again later.',
+    ConnectSyncError.capacity => 'The sync server is busy. Try again later.',
     ConnectSyncError.conflict =>
-      'Another device updated the household at the same time. Sync again to finish.',
+      'Another device synced at the same time. Sync again to finish.',
     ConnectSyncError.rollbackDetected =>
-      'The server returned an inconsistent or older snapshot version. Sync was stopped to protect your library.',
+      'The server sent an older copy. Klipa stopped to protect your library.',
     ConnectSyncError.unsupportedVersion =>
-      'This household uses a newer snapshot format. Update Klipa Player before syncing.',
-    ConnectSyncError.corruptSnapshot =>
-      'The encrypted snapshot could not be verified or read.',
+      'This library was synced by a newer version. Update Klipa Player first.',
+    ConnectSyncError.corruptSnapshot => 'The encrypted copy could not be read.',
     ConnectSyncError.network =>
       'Could not reach klipa.tv. Check your connection and try again.',
     ConnectSyncError.unexpected =>
@@ -122,7 +118,7 @@ class ConnectService {
   ConnectService({
     required ConnectLibraryStore store,
     ConnectTransport Function()? transportFactory,
-    String appVersion = 'desktop-0.1.7',
+    String appVersion = 'desktop-$klipaPlayerVersion',
     DateTime Function()? clock,
   }) : _store = store,
        _transportFactory = transportFactory ?? HttpConnectTransport.new,

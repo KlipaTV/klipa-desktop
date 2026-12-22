@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/library/library_screen.dart';
@@ -10,13 +11,18 @@ class KlipaPlayerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = DesktopStrings.of(ref);
+    final strings = DesktopStrings.of(ref);
     return MaterialApp(
       title: 'Klipa Player',
       debugShowCheckedModeBanner: false,
       theme: buildKlipaTheme(),
-      builder: (context, child) => Directionality(
-        textDirection: l10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
+      locale: Locale(strings.code),
+      supportedLocales: [
+        for (final option in desktopLocales) Locale(option.code),
+      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => DesktopStringsScope(
+        strings: strings,
         child: child ?? const SizedBox.shrink(),
       ),
       home: const LibraryScreen(),

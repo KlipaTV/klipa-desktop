@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/desktop_l10n.dart';
 import '../../data/connect_client.dart';
 import '../../data/connect_pair_service.dart';
 import '../../data/connect_service.dart';
@@ -102,6 +103,9 @@ class ConnectController extends Notifier<ConnectUiState> {
 
   ConnectService? get _service => ref.read(connectServiceProvider);
 
+  String _tr(String english, [Map<String, Object> values = const {}]) =>
+      DesktopStrings(ref.read(desktopLocaleProvider)).tr(english, values);
+
   @override
   ConnectUiState build() {
     _disposed = false;
@@ -165,7 +169,7 @@ class ConnectController extends Notifier<ConnectUiState> {
     if (service == null || state.isBusy) return null;
     state = state.copyWith(
       isBusy: true,
-      busyMessage: 'Creating encrypted household…',
+      busyMessage: _tr('Syncing…'),
       clearStatusMessage: true,
       clearErrorMessage: true,
     );
@@ -182,7 +186,7 @@ class ConnectController extends Notifier<ConnectUiState> {
         isConnected: true,
         lastSyncedVersion: outcome.version,
         lastSyncedAt: outcome.syncedAt,
-        statusMessage: 'Household created · Version ${outcome.version}.',
+        statusMessage: _tr('Sync is on. Save your recovery code.'),
       );
       return outcome.recoveryCode;
     } on Object catch (error) {
@@ -200,7 +204,7 @@ class ConnectController extends Notifier<ConnectUiState> {
     if (service == null || state.isBusy) return false;
     state = state.copyWith(
       isBusy: true,
-      busyMessage: 'Joining encrypted household…',
+      busyMessage: _tr('Syncing…'),
       clearStatusMessage: true,
       clearErrorMessage: true,
     );
@@ -226,7 +230,7 @@ class ConnectController extends Notifier<ConnectUiState> {
         isConnected: true,
         lastSyncedVersion: outcome.version,
         lastSyncedAt: outcome.syncedAt,
-        statusMessage: 'Joined household · Version ${outcome.version}.',
+        statusMessage: _tr('This computer is linked.'),
       );
       return true;
     } on Object catch (error) {
@@ -240,7 +244,7 @@ class ConnectController extends Notifier<ConnectUiState> {
     if (service == null || state.isBusy) return false;
     state = state.copyWith(
       isBusy: true,
-      busyMessage: 'Syncing encrypted library…',
+      busyMessage: _tr('Syncing…'),
       clearStatusMessage: true,
       clearErrorMessage: true,
     );
@@ -253,18 +257,11 @@ class ConnectController extends Notifier<ConnectUiState> {
         onStopPlayback: onStopPlayback,
       );
       if (_disposed) return false;
-      final label = switch (outcome.kind) {
-        ConnectSyncOutcomeKind.upToDate =>
-          'Already up to date · Version ${outcome.version}.',
-        ConnectSyncOutcomeKind.pulled =>
-          'Updated from household · Version ${outcome.version}.',
-        ConnectSyncOutcomeKind.pushed =>
-          'Uploaded local changes · Version ${outcome.version}.',
-        ConnectSyncOutcomeKind.merged =>
-          'Merged and synced · Version ${outcome.version}.',
-        ConnectSyncOutcomeKind.created ||
-        ConnectSyncOutcomeKind.joined => 'Synced · Version ${outcome.version}.',
-      };
+      final label = _tr(
+        outcome.kind == ConnectSyncOutcomeKind.upToDate
+            ? 'Already up to date.'
+            : 'Library synced.',
+      );
       state = state.copyWith(
         isBusy: false,
         clearBusyMessage: true,
@@ -298,8 +295,10 @@ class ConnectController extends Notifier<ConnectUiState> {
     _pendingClipboardSecret = code;
     state = state.copyWith(
       clipboardClearPending: true,
-      statusMessage:
-          'Recovery code copied. Klipa will try to clear the clipboard in 60 seconds.',
+      statusMessage: _tr(
+        'Recovery code copied. Klipa will try to clear the clipboard in {n} seconds.',
+        {'n': clipboardClearDelay.inSeconds},
+      ),
       clearErrorMessage: true,
     );
     _clipboardTimer = Timer(clipboardClearDelay, () {
@@ -327,7 +326,7 @@ class ConnectController extends Notifier<ConnectUiState> {
     if (service == null || state.isBusy) return false;
     state = state.copyWith(
       isBusy: true,
-      busyMessage: 'Disconnecting desktop…',
+      busyMessage: _tr('Working…'),
       clearStatusMessage: true,
       clearErrorMessage: true,
     );
@@ -344,8 +343,9 @@ class ConnectController extends Notifier<ConnectUiState> {
         isConnected: false,
         lastSyncedVersion: 0,
         clearLastSyncedAt: true,
-        statusMessage:
-            'Disconnected. Your local library was kept on this desktop.',
+        statusMessage: _tr(
+          'Disconnected. Your library stays on this computer.',
+        ),
       );
       return true;
     } on Object catch (error) {
@@ -359,7 +359,7 @@ class ConnectController extends Notifier<ConnectUiState> {
     if (service == null || state.isBusy) return false;
     state = state.copyWith(
       isBusy: true,
-      busyMessage: 'Deleting household from server…',
+      busyMessage: _tr('Working…'),
       clearStatusMessage: true,
       clearErrorMessage: true,
     );
@@ -376,8 +376,9 @@ class ConnectController extends Notifier<ConnectUiState> {
         isConnected: false,
         lastSyncedVersion: 0,
         clearLastSyncedAt: true,
-        statusMessage:
-            'Household deleted from klipa.tv. Your local library was kept.',
+        statusMessage: _tr(
+          'Copy deleted from klipa.tv. Your library stays on this computer.',
+        ),
       );
       return true;
     } on Object catch (error) {
@@ -394,7 +395,7 @@ class ConnectController extends Notifier<ConnectUiState> {
       ConnectSyncException() => error.userMessage,
       DatabaseKeyException() => error.message,
       LibraryDatabaseException() => error.message,
-      StateError() => 'Wait for the current library operation to finish.',
+      StateError() => 'Wait for the current operation to finish.',
       _ => 'Sync failed unexpectedly. Try again in a moment.',
     };
     if (refreshStatus) {
@@ -404,7 +405,7 @@ class ConnectController extends Notifier<ConnectUiState> {
     state = state.copyWith(
       isBusy: false,
       clearBusyMessage: true,
-      errorMessage: message,
+      errorMessage: _tr(message),
       clearStatusMessage: true,
     );
   }

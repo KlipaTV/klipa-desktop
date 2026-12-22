@@ -10,6 +10,7 @@ import '../../data/connect_pair_service.dart';
 import 'connect_controller.dart';
 import 'library_controller.dart';
 import 'qr_code_view.dart';
+import 'source_dialogs.dart';
 import 'source_transfer_dialog.dart';
 
 enum _SetupMode { join, create }
@@ -72,47 +73,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
     return PopScope(
       canPop: !connect.isBusy,
       child: AlertDialog(
-        title: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(7),
-              child: Image.asset(
-                'assets/branding/logo_mark.png',
-                width: 26,
-                height: 26,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text('Klipa Connect'),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: KlipaColors.tally.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: KlipaColors.tally.withValues(alpha: 0.4),
-                ),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.lock_rounded, size: 10, color: KlipaColors.tally),
-                  SizedBox(width: 4),
-                  Text(
-                    'E2E',
-                    style: TextStyle(
-                      color: KlipaColors.tally,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        title: const Text('Klipa Connect'),
         scrollable: true,
         content: SizedBox(
           width: 500,
@@ -121,11 +82,13 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!connect.isSupported)
-                const Text(
-                  'Klipa Connect requires encrypted local storage on Windows or Linux.',
+                Text(
+                  context.tr(
+                    'Klipa Connect needs encrypted storage, available on Windows and Linux.',
+                  ),
                 )
               else if (connect.isLoadingStatus) ...[
-                const Text('Checking sync status…'),
+                Text(context.tr('Checking sync status…')),
                 const SizedBox(height: 12),
                 const LinearProgressIndicator(),
               ] else if (connect.isConnected)
@@ -135,7 +98,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
               if (connect.isBusy) ...[
                 const SizedBox(height: 14),
                 Text(
-                  connect.busyMessage ?? 'Working…',
+                  connect.busyMessage ?? context.tr('Working…'),
                   style: const TextStyle(
                     color: KlipaColors.foregroundDim,
                     fontSize: 12.5,
@@ -183,79 +146,39 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: KlipaColors.inkSurface,
-            borderRadius: BorderRadius.circular(KlipaRadius.control),
-            border: Border.all(color: KlipaColors.borderStrong),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.cloud_done_rounded,
-                    size: 18,
-                    color: KlipaColors.foreground,
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Connected',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const Spacer(),
-                  Text(
-                    'Version ${connect.lastSyncedVersion}',
-                    style: const TextStyle(
-                      color: KlipaColors.foregroundDim,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-              if (connect.lastSyncedAt case final syncedAt?) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Last synced: ${_formatLocalTimestamp(syncedAt)}',
-                  style: const TextStyle(
-                    color: KlipaColors.foregroundDim,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 6),
-              const Text(
-                'Manual sync only — Klipa never syncs at startup or in the background.',
-                style: TextStyle(
-                  color: KlipaColors.foregroundDim,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
+        Text(
+          context.tr('Connected'),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
+        const SizedBox(height: 4),
+        if (connect.lastSyncedAt case final syncedAt?)
+          Text(
+            context.tr('Last synced: {date}', {
+              'date': _formatLocalTimestamp(syncedAt),
+            }),
+          ),
+        Text(context.tr('Klipa syncs only when you press Sync now.')),
         const SizedBox(height: 14),
         if (revealed == null)
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               key: const Key('connect-reveal-code'),
               onPressed: connect.isBusy ? null : _revealCode,
               icon: const Icon(Icons.key_rounded, size: 18),
-              label: const Text('Show recovery code'),
+              label: Text(context.tr('Show recovery code')),
             ),
           )
         else ...[
-          const Text(
-            'Household recovery code',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          Text(
+            context.tr('Recovery code'),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Keep this code private. Anyone with it can decrypt your synced library.',
-            style: TextStyle(color: KlipaColors.foregroundDim, fontSize: 12),
+          Text(
+            context.tr(
+              'Keep this code private. Anyone with it can open your synced library.',
+            ),
           ),
           const SizedBox(height: 8),
           Container(
@@ -280,17 +203,17 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
           const SizedBox(height: 8),
           Row(
             children: [
-              FilledButton.tonalIcon(
+              OutlinedButton.icon(
                 key: const Key('connect-copy-code'),
                 onPressed: connect.isBusy ? null : () => _copyCode(revealed),
                 icon: const Icon(Icons.copy_rounded, size: 16),
-                label: const Text('Copy code'),
+                label: Text(context.tr('Copy code')),
               ),
               const SizedBox(width: 8),
               TextButton(
                 key: const Key('connect-hide-code'),
                 onPressed: () => setState(() => _revealedCode = null),
-                child: const Text('Hide'),
+                child: Text(context.tr('Hide')),
               ),
             ],
           ),
@@ -306,7 +229,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
               key: const Key('connect-disconnect'),
               onPressed: connect.isBusy ? null : _confirmDisconnect,
               icon: const Icon(Icons.link_off_rounded, size: 17),
-              label: const Text('Disconnect desktop'),
+              label: Text(context.tr('Disconnect this computer')),
             ),
             TextButton.icon(
               key: const Key('connect-delete-server'),
@@ -315,7 +238,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
               icon: const Icon(Icons.delete_outline_rounded, size: 17),
-              label: const Text('Delete from server'),
+              label: Text(context.tr('Delete from server')),
             ),
           ],
         ),
@@ -331,22 +254,23 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
-        'Sync your playlists and favorites across your phone, TV, and desktop '
-        'with end-to-end encryption. Your recovery key stays on your devices; '
-        'klipa.tv stores only encrypted snapshots.',
+      Text(
+        context.tr(
+          'Keep the same playlists and favorites on your phone, TV and computer. They are encrypted on your devices before klipa.tv stores them, and only your recovery code opens them.',
+        ),
       ),
       const SizedBox(height: 14),
       SegmentedButton<_SetupMode>(
+        showSelectedIcon: false,
         segments: [
           ButtonSegment(
             value: _SetupMode.join,
-            label: Text(DesktopStrings.of(ref).connectLinkDevice),
+            label: Text(context.strings.connectLinkDevice),
             icon: const Icon(Icons.qr_code_2_rounded, size: 17),
           ),
           ButtonSegment(
             value: _SetupMode.create,
-            label: Text(DesktopStrings.of(ref).connectStartSync),
+            label: Text(context.strings.connectStartSync),
             icon: const Icon(Icons.sync_rounded, size: 17),
           ),
         ],
@@ -381,11 +305,11 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
               fontSize: 13,
             ),
             decoration: InputDecoration(
-              labelText: 'Recovery code or QR link',
+              labelText: context.tr('Recovery code or QR link'),
               hintText: 'XXXX-XXXX-XXXX-… or klipa-connect:v1:…',
               suffixIcon: IconButton(
                 key: const Key('connect-paste-code'),
-                tooltip: 'Paste',
+                tooltip: context.strings.paste,
                 onPressed: connect.isBusy ? null : _pasteCode,
                 icon: const Icon(Icons.content_paste_rounded, size: 19),
               ),
@@ -393,14 +317,14 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
           ),
           const SizedBox(height: 10),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               key: const Key('connect-start-qr'),
               onPressed: connect.isBusy
                   ? null
                   : () => unawaited(_startQrPairing()),
               icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-              label: const Text('Pair with QR code from phone'),
+              label: Text(context.tr('Link with QR from phone')),
             ),
           ),
         ],
@@ -416,11 +340,16 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
             onChanged: connect.isBusy
                 ? null
                 : (value) => setState(() => _mergeWithLocal = value ?? true),
-            title: const Text("Merge with this desktop's library"),
+            title: Text(
+              context.tr("Merge with this computer's library"),
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
             subtitle: Text(
-              _mergeWithLocal
-                  ? 'Keeps sources from both this desktop and your household.'
-                  : 'Replaces all local sources and favorites on this desktop.',
+              context.tr(
+                _mergeWithLocal
+                    ? 'Keeps the sources of both.'
+                    : 'Replaces all sources and favorites on this computer.',
+              ),
               style: TextStyle(
                 color: _mergeWithLocal
                     ? KlipaColors.foregroundDim
@@ -431,11 +360,10 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
           ),
         ],
       ] else ...[
-        const Text(
-          'Generates a new 256-bit recovery key on this desktop and uploads an '
-          'encrypted copy of your library to klipa.tv. Save the recovery code '
-          'so you can join from Klipa on your phone or TV.',
-          style: TextStyle(color: KlipaColors.foregroundMuted, height: 1.45),
+        Text(
+          context.tr(
+            'Klipa creates a recovery code on this computer and uploads an encrypted copy of your library to klipa.tv. Save the code: you need it to link your phone or TV.',
+          ),
         ),
       ],
     ],
@@ -457,17 +385,14 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_qrStarting) ...[
-            const Text(
-              'Creating one-time QR code…',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
+            Text(context.tr('Creating a QR code…')),
             const SizedBox(height: 10),
             const LinearProgressIndicator(),
           ] else if (error != null) ...[
             Semantics(
               liveRegion: true,
               child: Text(
-                error,
+                context.tr(error),
                 key: const Key('connect-qr-error'),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.error,
@@ -480,30 +405,25 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton.tonalIcon(
+                OutlinedButton.icon(
                   key: const Key('connect-qr-retry'),
                   onPressed: connect.isBusy
                       ? null
                       : () => unawaited(_startQrPairing()),
                   icon: const Icon(Icons.refresh_rounded, size: 17),
-                  label: const Text('Generate new QR code'),
+                  label: Text(context.tr('New QR code')),
                 ),
                 TextButton(
                   key: const Key('connect-qr-cancel'),
                   onPressed: connect.isBusy ? null : _cancelQrSession,
-                  child: const Text('Use recovery code instead'),
+                  child: Text(context.tr('Use recovery code instead')),
                 ),
               ],
             ),
           ] else if (session != null) ...[
-            const Text(
-              'Scan this QR code with Klipa on your connected phone and '
-              'confirm the 6-digit code below. Your pairing key stays in the '
-              'QR code and never reaches klipa.tv.',
-              style: TextStyle(
-                color: KlipaColors.foregroundMuted,
-                fontSize: 12.5,
-                height: 1.4,
+            Text(
+              context.tr(
+                'Scan this with Klipa on your phone and check that both screens show the same code.',
               ),
             ),
             const SizedBox(height: 14),
@@ -512,19 +432,10 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
                 key: const Key('connect-qr-view'),
                 matrix: session.qrMatrix,
                 size: 196,
-                semanticsLabel: 'Klipa Connect QR code',
+                semanticsLabel: 'Klipa Connect QR',
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Confirmation code',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: KlipaColors.foregroundDim,
-                fontSize: 11.5,
-              ),
-            ),
-            const SizedBox(height: 2),
             Text(
               session.code,
               key: const Key('connect-qr-code-text'),
@@ -538,23 +449,15 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
               ),
             ),
             const SizedBox(height: 10),
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                SizedBox(width: 8),
+                const DesktopTallyLoader(size: 16),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'Waiting for confirmation on your phone…',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: KlipaColors.foregroundDim,
-                      fontSize: 12,
-                    ),
+                    context.tr('Waiting for your phone…'),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
               ],
@@ -562,7 +465,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
             if (_qrNotice case final notice?) ...[
               const SizedBox(height: 8),
               Text(
-                notice,
+                context.tr(notice),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: KlipaColors.foregroundMuted,
@@ -580,12 +483,12 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
                   key: const Key('connect-qr-copy-link'),
                   onPressed: () => unawaited(_copyQrLink(session.qrUri)),
                   icon: const Icon(Icons.copy_rounded, size: 16),
-                  label: const Text('Copy pairing link'),
+                  label: Text(context.tr('Copy pairing link')),
                 ),
                 TextButton(
                   key: const Key('connect-qr-cancel'),
                   onPressed: connect.isBusy ? null : _cancelQrSession,
-                  child: const Text('Use recovery code instead'),
+                  child: Text(context.tr('Use recovery code instead')),
                 ),
               ],
             ),
@@ -602,7 +505,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
   ) => [
     TextButton(
       onPressed: connect.isBusy ? null : () => Navigator.pop(context),
-      child: const Text('Close'),
+      child: Text(context.tr('Close')),
     ),
     if (connect.isSupported && !connect.isLoadingStatus)
       if (connect.isConnected)
@@ -610,7 +513,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
           key: const Key('connect-sync-now'),
           onPressed: connect.isBusy ? null : _syncNow,
           icon: const Icon(Icons.sync_rounded, size: 18),
-          label: const Text('Sync now'),
+          label: Text(context.strings.syncNow),
         )
       else if (_mode == _SetupMode.join && !_qrActive)
         FilledButton(
@@ -618,13 +521,13 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
           onPressed: connect.isBusy
               ? null
               : () => _join(hasLocalSources: hasLocalSources),
-          child: const Text('Join household'),
+          child: Text(context.strings.connectLinkDevice),
         )
       else if (_mode == _SetupMode.create)
         FilledButton(
           key: const Key('connect-create-submit'),
           onPressed: connect.isBusy ? null : _create,
-          child: const Text('Create household'),
+          child: Text(context.strings.connectStartSync),
         ),
   ];
 
@@ -697,14 +600,13 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
       case ConnectPairExpired():
         setState(() {
           _qrSession = null;
-          _qrError = 'This QR code expired. Generate a new one to continue.';
+          _qrError = 'This QR code expired. Create a new one to continue.';
         });
       case ConnectPairTampered():
         setState(() {
           _qrSession = null;
           _qrError =
-              'Could not verify the received key. Generate a new QR code and '
-              'try again.';
+              'Could not verify the received key. Create a new QR code and try again.';
         });
       case ConnectPairFailed(:final kind):
         setState(() {
@@ -746,8 +648,7 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
     });
     setState(() {
       _qrNotice =
-          'Pairing link copied. Paste it in Klipa on your phone under '
-          'Klipa Connect → Link a TV or computer.';
+          'Pairing link copied. Paste it in Klipa on your phone, under Klipa Connect → Link a TV, PC or browser.';
     });
   }
 
@@ -755,10 +656,9 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
     ConnectPairErrorKind.rateLimited =>
       'Too many pairing attempts. Wait a minute and try again.',
     ConnectPairErrorKind.capacity =>
-      'Klipa pairing is temporarily busy. Try again in a moment.',
+      'Klipa pairing is busy. Try again in a moment.',
     ConnectPairErrorKind.network || ConnectPairErrorKind.unexpected =>
-      'Could not reach klipa.tv to start QR pairing. Check your connection '
-          'and try again.',
+      'Could not reach klipa.tv. Check your connection and try again.',
   };
 
   Future<void> _pasteCode() async {
@@ -794,29 +694,12 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
   }) async {
     final merge = !hasLocalSources || _mergeWithLocal;
     if (!merge) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Replace local library?'),
-          content: const SizedBox(
-            width: 420,
-            child: Text(
-              'Joining without merge removes all current local sources and '
-              'favorites on this desktop and replaces them with the household '
-              'library.',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Replace library'),
-            ),
-          ],
-        ),
+      final confirmed = await showConfirmDialog(
+        context,
+        title: 'Replace local library?',
+        body:
+            'Everything saved on this computer is removed and replaced with your synced library.',
+        action: 'Replace library',
       );
       if (confirmed != true || !mounted) return false;
     }
@@ -849,29 +732,12 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
   }
 
   Future<void> _confirmDisconnect() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Disconnect this desktop?'),
-        content: const SizedBox(
-          width: 420,
-          child: Text(
-            'This desktop will stop syncing with your household. Your local '
-            'library stays intact and the encrypted snapshot remains on '
-            'klipa.tv for your other devices.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Disconnect'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Disconnect this computer?',
+      body:
+          'Your library stays on this computer. Your other linked devices are not affected.',
+      action: 'Disconnect',
     );
     if (confirmed != true || !mounted) return;
     final ok = await ref.read(connectControllerProvider.notifier).disconnect();
@@ -881,30 +747,12 @@ class _ConnectDialogState extends ConsumerState<ConnectDialog> {
   }
 
   Future<void> _confirmDeleteFromServer() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete household from server?'),
-        content: const SizedBox(
-          width: 420,
-          child: Text(
-            'This permanently deletes the encrypted snapshot from klipa.tv '
-            'and disconnects this desktop. Your local library stays intact, '
-            'and other connected devices will no longer be able to sync until '
-            'a new household is created.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete from server'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete the copy on the server?',
+      body:
+          'This deletes the encrypted copy on klipa.tv for all your linked devices. The library on each device stays as it is.',
+      action: 'Delete from server',
     );
     if (confirmed != true || !mounted) return;
     final ok = await ref

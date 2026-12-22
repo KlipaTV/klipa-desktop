@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:klipa_player_windows/app/desktop_l10n.dart';
+import 'package:klipa_player_windows/app/remote_artwork.dart';
 import 'package:klipa_player_windows/data/encrypted_library_database.dart';
 import 'package:klipa_player_windows/data/library_store.dart';
 import 'package:klipa_player_windows/data/local_epg_service.dart';
@@ -630,12 +632,13 @@ void main() {
   });
 
   test('a guide refresh publishes now and next schedules', () async {
+    final now = DateTime.now().toUtc();
     final programme = Programme(
       sourceId: 'source-1',
       guideId: 'guide-1',
       title: 'Now showing',
-      startUtc: DateTime.utc(2026, 7, 17, 6),
-      endUtc: DateTime.utc(2026, 7, 17, 8),
+      startUtc: now.subtract(const Duration(hours: 1)),
+      endUtc: now.add(const Duration(hours: 1)),
     );
     final store = _FakeEpgLibraryStore(
       schedulesResult: {
@@ -682,6 +685,90 @@ void main() {
       'Now showing',
     );
     expect(state.message, 'Imported 1 channels.');
+  });
+
+  test('what is on now is read again from the saved guide', () async {
+    final now = DateTime.now().toUtc();
+    Programme programme(String title, int fromHour, int toHour) => Programme(
+      sourceId: 'source-1',
+      guideId: 'guide-1',
+      title: title,
+      startUtc: now.add(Duration(hours: fromHour)),
+      endUtc: now.add(Duration(hours: toHour)),
+    );
+    const identity = (sourceId: 'source-1', channelId: 'one');
+    final store = _FakeEpgLibraryStore(
+      initial: LibrarySnapshot(
+        sources: [_librarySource()],
+        channels: [_channel('one')],
+        schedules: {
+          identity: ChannelSchedule(
+            current: programme('Ended', -3, -2),
+            next: programme('Now showing', -2, 1),
+          ),
+        },
+      ),
+      schedulesResult: {
+        identity: ChannelSchedule(
+          current: programme('Now showing', -2, 1),
+          next: programme('Later', 1, 2),
+        ),
+      },
+    );
+    final container = _container(store: store);
+    addTearDown(container.dispose);
+    await _waitForLoad(container);
+    ChannelSchedule? shown() {
+      final state = container.read(libraryControllerProvider);
+      return state.scheduleFor(state.channels.single);
+    }
+
+    expect(shown()?.current?.title, 'Now showing');
+    expect(shown()?.next, isNull);
+
+    await container.read(libraryControllerProvider.notifier).reloadSchedules();
+    expect(shown()?.current?.title, 'Now showing');
+    expect(shown()?.next?.title, 'Later');
+  });
+
+  test(
+    'the chosen language is saved with the library and comes back',
+    () async {
+      final store = _FakeLibraryStore(
+        initial: LibrarySnapshot(
+          sources: [_librarySource()],
+          channels: [_channel('one')],
+          navigation: const LibraryNavigation(language: 'eu'),
+        ),
+      );
+      final container = _container(store: store);
+      addTearDown(container.dispose);
+      await _waitForLoad(container);
+      expect(container.read(desktopLocaleProvider), 'eu');
+
+      container.read(libraryControllerProvider.notifier).chooseLanguage('fr');
+      await pumpEventQueue();
+      expect(container.read(desktopLocaleProvider), 'fr');
+      expect(store.navigationWrites.last.language, 'fr');
+    },
+  );
+
+  test('pictures stay off until the user plays something', () async {
+    final channel = _channel('one');
+    final container = _container(
+      store: _FakeLibraryStore(
+        initial: LibrarySnapshot(
+          sources: [_librarySource()],
+          channels: [channel],
+        ),
+      ),
+    );
+    addTearDown(container.dispose);
+    await _waitForLoad(container);
+    expect(container.read(artworkAccessProvider), isFalse);
+
+    container.read(libraryControllerProvider.notifier).select(channel);
+    expect(container.read(artworkAccessProvider), isTrue);
   });
 
   test('a truncated guide is reported with the import result', () async {
@@ -1092,7 +1179,7 @@ final class _FakeLibraryStore implements LibraryStore {
 
 final class _FakeEpgLibraryStore extends _FakeLibraryStore
     implements EpgLibraryStore {
-  _FakeEpgLibraryStore({this.schedulesResult = const {}});
+  _FakeEpgLibraryStore({super.initial, this.schedulesResult = const {}});
 
   final Map<ChannelIdentity, ChannelSchedule> schedulesResult;
   final programmeWrites = <(String, int)>[];

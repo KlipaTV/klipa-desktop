@@ -112,6 +112,41 @@ void main() {
     expect(String.fromCharCodes(bytes), '<tv></tv>');
   });
 
+  group('pictures', () {
+    Uri picture() => Uri.parse('http://127.0.0.1:${server.port}/logo.png');
+
+    test('are not fetched from the private network without leave', () async {
+      var requests = 0;
+      server.listen((request) async {
+        requests++;
+        await request.response.close();
+      });
+
+      await expectLater(
+        BoundedHttpClient().getImage(picture(), allowPrivateNetwork: false),
+        throwsA(isA<ImageDownloadException>()),
+      );
+      expect(requests, 0);
+    });
+
+    test('are cut off past the byte limit', () async {
+      server.listen((request) async {
+        try {
+          request.response.add(List.filled(BoundedHttpClient.maxImageBytes, 1));
+          request.response.add(const [1]);
+          await request.response.close();
+        } on Object {
+          // The client hangs up in the middle of the body.
+        }
+      });
+
+      await expectLater(
+        BoundedHttpClient().getImage(picture(), allowPrivateNetwork: true),
+        throwsA(isA<ImageDownloadException>()),
+      );
+    });
+  });
+
   test('rejects a non-success status', () async {
     server.listen((request) async {
       request.response.statusCode = HttpStatus.forbidden;

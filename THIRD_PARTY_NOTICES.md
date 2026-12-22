@@ -11,11 +11,12 @@ for every transitive Dart/Flutter dependency (`NOTICES.Z` inside
 
 | Component | License | Source |
 |---|---|---|
-| Flutter framework and engine | BSD-3-Clause | https://github.com/flutter/flutter |
+| Flutter framework, engine and `flutter_localizations` | BSD-3-Clause | https://github.com/flutter/flutter |
 | Dart SDK and runtime | BSD-3-Clause | https://github.com/dart-lang/sdk |
 | mpv / libmpv (Windows: bundled `libmpv-2.dll`; Linux: distribution package) | LGPL-2.1-or-later | https://github.com/mpv-player/mpv |
 | FFmpeg (inside the libmpv build) | LGPL-2.1-or-later; optional components are GPL | https://ffmpeg.org |
 | SQLite3MultipleCiphers (encrypted SQLite build, `sqlite3mc`) | MIT | https://github.com/utelle/SQLite3MultipleCiphers |
+| Inter typeface (`assets/fonts/Inter.ttf`, 4.001) | SIL Open Font License 1.1, text in `assets/fonts/OFL.txt` | https://github.com/rsms/inter |
 | SQLite | Public domain | https://sqlite.org |
 | ANGLE (Windows: `libEGL.dll`, `libGLESv2.dll`) | BSD-3-Clause | https://chromium.googlesource.com/angle/angle |
 | SwiftShader (Windows: `vk_swiftshader.dll`) | Apache-2.0 | https://swiftshader.googlesource.com/SwiftShader |

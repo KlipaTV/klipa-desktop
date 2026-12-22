@@ -283,11 +283,11 @@ void main() {
     first.emitPlaying(true);
     first.emitBuffering(false);
     await tester.pump(const Duration(milliseconds: 15));
-    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
 
     first.emitCompleted();
     await tester.pump();
-    expect(find.text('RECONNECTING'), findsOneWidget);
+    expect(find.text('Reconnecting…'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
 
     await _pumpUntil(tester, () => second.opened.isNotEmpty);
@@ -297,7 +297,7 @@ void main() {
     second.emitBuffering(false);
     await tester.pump(const Duration(milliseconds: 15));
 
-    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
     expect(find.byKey(const ValueKey('fake-video-second')), findsOneWidget);
   });
 
@@ -324,7 +324,7 @@ void main() {
 
     expect(factoryIndex, 3);
     expect(find.text('Try again'), findsOneWidget);
-    expect(find.text('LIVE'), findsNothing);
+    expect(find.text('Live'), findsNothing);
     expect(
       find.text(
         'The channel stopped and did not come back. You can try again.',
@@ -355,7 +355,7 @@ void main() {
 
     expect(factoryCalls, 1);
     expect(find.text('Try again'), findsOneWidget);
-    expect(find.text('RECONNECTING'), findsNothing);
+    expect(find.text('Reconnecting…'), findsNothing);
   });
 
   testWidgets('the pointer hides with the controls during playback', (

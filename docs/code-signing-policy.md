@@ -128,8 +128,9 @@ This program will not transfer any information to other networked systems
 unless specifically requested by the user or the person installing or
 operating it. Klipa Player makes no Klipa service request at install or
 startup. The only network access the application initiates is to a media
-source the user explicitly adds, its provider-hosted guide/artwork/media, or a
-future explicit external-browser promotion action. See
+source the user explicitly adds, the guide, pictures and media it names, or
+klipa.tv when the user opens public channels, a phone transfer or Klipa
+Connect. The link to klipa.tv opens the system browser. See
 `docs/security-model.md` for the complete network-egress policy.
 
 ## Revocation and incident response

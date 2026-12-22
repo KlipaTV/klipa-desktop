@@ -1,3 +1,4 @@
+import '../../core/natural_order.dart';
 import '../../domain/channel.dart';
 import '../../domain/channel_identity.dart';
 import '../../domain/channel_schedule.dart';
@@ -45,15 +46,11 @@ class LibraryState {
   final String? error;
 
   static List<String> deriveGroups(Iterable<Channel> channels) {
-    final values =
-        <String>{
-          for (final channel in channels)
-            if (channel.group case final group? when group.trim().isNotEmpty)
-              group,
-        }.toList()..sort(
-          (left, right) => left.toLowerCase().compareTo(right.toLowerCase()),
-        );
-    return List.unmodifiable(values);
+    final values = <String>{
+      for (final channel in channels)
+        if (channel.group case final group? when group.trim().isNotEmpty) group,
+    };
+    return List.unmodifiable(inNaturalOrder(values, (group) => group));
   }
 
   // Derived collections are memoized per instance: playlists can hold tens of
@@ -67,9 +64,42 @@ class LibraryState {
 
   late final List<String> _availableGroups = deriveGroups(_sourceChannels);
 
+  /// Channels per source, for the whole library.
+  late final Map<String, int> sourceCounts = _countBy(
+    channels,
+    (channel) => channel.sourceId,
+  );
+
+  /// Channels per category, for the sources on show.
+  late final Map<String, int> groupCounts = _countBy(
+    _sourceChannels,
+    (channel) => channel.group,
+  );
+
+  static Map<String, int> _countBy(
+    List<Channel> channels,
+    String? Function(Channel) keyOf,
+  ) {
+    final counts = <String, int>{};
+    for (final channel in channels) {
+      if (keyOf(channel) case final key?) counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return Map.unmodifiable(counts);
+  }
+
   late final Channel? _resumeChannel = _resolveResumeChannel();
 
   late final List<Channel> _visibleChannels = _computeVisibleChannels();
+
+  /// The favorites the player offers before a channel is chosen.
+  late final List<Channel> homeFavorites = List.unmodifiable(
+    channels
+        .where(
+          (channel) =>
+              isFavorite(channel) && !identical(channel, resumeChannel),
+        )
+        .take(12),
+  );
 
   List<Channel> get sourceChannels => _sourceChannels;
 
@@ -80,8 +110,11 @@ class LibraryState {
     channelId: channel.id,
   ));
 
+  /// What is on and what is next on [channel] at this moment.
   ChannelSchedule? scheduleFor(Channel channel) =>
-      schedules[(sourceId: channel.sourceId, channelId: channel.id)];
+      schedules[(sourceId: channel.sourceId, channelId: channel.id)]?.at(
+        DateTime.now(),
+      );
 
   Channel? get resumeChannel => _resumeChannel;
 

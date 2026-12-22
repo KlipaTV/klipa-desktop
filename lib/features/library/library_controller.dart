@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/desktop_l10n.dart';
+import '../../app/remote_artwork.dart';
+import '../../core/natural_order.dart';
 import '../../core/security/network_policy.dart';
 import '../../core/security/sensitive_data_redactor.dart';
 import '../../data/encrypted_library_database.dart';
@@ -46,6 +49,16 @@ class LibraryController extends Notifier<LibraryState> {
 
   LibraryStore get _store => ref.read(libraryStoreProvider);
 
+  String _tr(String english, [Map<String, Object> values = const {}]) =>
+      DesktopStrings(ref.read(desktopLocaleProvider)).tr(english, values);
+
+  String _describe(Object error) =>
+      _tr(const SensitiveDataRedactor().text(error.toString()));
+
+  /// The user asked for something that reaches their provider, so logos and
+  /// programme pictures may load too.
+  void _allowArtwork() => ref.read(artworkAccessProvider.notifier).open();
+
   @override
   LibraryState build() {
     _disposed = false;
@@ -61,20 +74,22 @@ class LibraryController extends Notifier<LibraryState> {
   }) async {
     final uri = Uri.tryParse(value.trim());
     if (uri == null || !_isValidHttpShape(uri)) {
-      state = state.copyWith(error: 'Enter a valid playlist address.');
+      state = state.copyWith(error: _tr('Enter a valid playlist address.'));
       return;
     }
     final normalizedGuide = guideUrl?.trim();
     if (normalizedGuide != null && normalizedGuide.isNotEmpty) {
       final guideUri = Uri.tryParse(normalizedGuide);
       if (guideUri == null || !_isValidHttpShape(guideUri)) {
-        state = state.copyWith(error: 'Enter a valid XMLTV guide address.');
+        state = state.copyWith(
+          error: _tr('Enter a valid XMLTV guide address.'),
+        );
         return;
       }
     }
     await _import(
       () => _importer.fromUrl(uri, allowPrivateNetwork: allowPrivateNetwork),
-      operationMessage: 'Importing channels…',
+      operationMessage: _tr('Importing channels…'),
       guideLocation: normalizedGuide?.isEmpty ?? true ? null : normalizedGuide,
     );
   }
@@ -82,7 +97,7 @@ class LibraryController extends Notifier<LibraryState> {
   Future<void> importFile() async {
     await _import(
       _importer.fromFilePicker,
-      operationMessage: 'Importing channels…',
+      operationMessage: _tr('Importing channels…'),
     );
   }
 
@@ -94,7 +109,9 @@ class LibraryController extends Notifier<LibraryState> {
   }) async {
     final uri = Uri.tryParse(server.trim());
     if (uri == null) {
-      state = state.copyWith(error: 'Enter a valid Xtream server address.');
+      state = state.copyWith(
+        error: _tr('Enter a valid Xtream server address.'),
+      );
       return;
     }
     await _import(
@@ -104,7 +121,7 @@ class LibraryController extends Notifier<LibraryState> {
         password: password,
         allowPrivateNetwork: allowPrivateNetwork,
       ),
-      operationMessage: 'Signing in and importing channels…',
+      operationMessage: _tr('Signing in and importing channels…'),
       username: username.trim(),
       password: password,
     );
@@ -146,6 +163,27 @@ class LibraryController extends Notifier<LibraryState> {
     state = state.copyWith(favoritesOnly: value);
   }
 
+  /// Clears the source and category filters and shows the whole library, or
+  /// only its favorites.
+  void showAll({bool favoritesOnly = false}) {
+    if (state.isResetting || state.recoveryRequired || _connectInProgress) {
+      return;
+    }
+    state = state.copyWith(
+      clearSource: true,
+      clearGroup: true,
+      favoritesOnly: favoritesOnly,
+    );
+    _queueNavigationSave();
+  }
+
+  /// Changes the interface language and keeps it with the library. Before the
+  /// first import there is no library to keep it in, so the import saves it.
+  void chooseLanguage(String code) {
+    ref.read(desktopLocaleProvider.notifier).setLocale(code);
+    if (state.sources.isNotEmpty) _queueNavigationSave();
+  }
+
   Future<void> toggleFavorite(Channel channel) async {
     final identity = (sourceId: channel.sourceId, channelId: channel.id);
     if (!_favoriteWrites.add(identity)) return;
@@ -179,10 +217,7 @@ class LibraryController extends Notifier<LibraryState> {
       );
     } on Object catch (error) {
       if (_disposed) return;
-      state = state.copyWith(
-        error: const SensitiveDataRedactor().text(error.toString()),
-        clearMessage: true,
-      );
+      state = state.copyWith(error: _describe(error), clearMessage: true);
     } finally {
       _favoriteWrites.remove(identity);
     }
@@ -197,6 +232,7 @@ class LibraryController extends Notifier<LibraryState> {
       lastChannelIdentity: (sourceId: channel.sourceId, channelId: channel.id),
       clearError: true,
     );
+    _allowArtwork();
     _queueNavigationSave();
   }
 
@@ -224,6 +260,33 @@ class LibraryController extends Notifier<LibraryState> {
     select(channels[target]);
   }
 
+  /// Reads what is on now from the guide saved on this computer. The library
+  /// can stay open for days, and what was on when it opened ends.
+  Future<void> reloadSchedules() async {
+    final store = _store;
+    if (store is! EpgLibraryStore ||
+        state.schedules.isEmpty ||
+        state.recoveryRequired ||
+        _operationInProgress) {
+      return;
+    }
+    try {
+      final before = state.schedules;
+      // In line with the writes, which every operation waits for: no reset
+      // finds the library open.
+      final reading = _navigationWrites.then(
+        (_) => (store as EpgLibraryStore).loadNowNext(DateTime.now().toUtc()),
+      );
+      _navigationWrites = reading.then((_) {}, onError: (_) {});
+      final schedules = await reading;
+      // An import or a sync that finished meanwhile brought newer ones.
+      if (_disposed || !identical(state.schedules, before)) return;
+      state = state.copyWith(schedules: Map.unmodifiable(schedules));
+    } on Object {
+      // The guide on screen stays; the next reload tries again.
+    }
+  }
+
   void dismissNotices() {
     state = state.copyWith(clearMessage: true, clearError: true);
   }
@@ -235,7 +298,7 @@ class LibraryController extends Notifier<LibraryState> {
         (state.sources.length == 1 ? state.sources.single.id : null);
     if (sourceId == null) {
       state = state.copyWith(
-        error: 'Select a source before refreshing.',
+        error: _tr('Select a source before refreshing.'),
         clearMessage: true,
       );
       return;
@@ -245,7 +308,7 @@ class LibraryController extends Notifier<LibraryState> {
 
   Future<void> refreshSource(String sourceId) async {
     if (_operationInProgress || state.recoveryRequired) return;
-    _startOperation('Refreshing channels…');
+    _startOperation(_tr('Refreshing channels…'));
     try {
       await _navigationWrites;
       final access = await _store.readSourceRefreshAccess(sourceId);
@@ -275,7 +338,11 @@ class LibraryController extends Notifier<LibraryState> {
         guideLocation: access.guideLocation,
       );
       if (_disposed) return;
-      _publishSourceSnapshot(result, verb: 'Refreshed', guide: guide);
+      _publishSourceSnapshot(
+        result,
+        summary: 'Refreshed {n} channels.',
+        guide: guide,
+      );
     } on Object catch (error) {
       _failOperation(error);
     }
@@ -284,27 +351,27 @@ class LibraryController extends Notifier<LibraryState> {
   Future<void> renameSource(String sourceId, String name) async {
     final normalized = name.trim();
     if (normalized.isEmpty) {
-      state = state.copyWith(error: 'Enter a valid source name.');
+      state = state.copyWith(error: _tr('Enter a valid source name.'));
       return;
     }
     if (_operationInProgress || state.recoveryRequired) return;
-    _startOperation('Renaming source…');
+    _startOperation(_tr('Renaming source…'));
     try {
       await _navigationWrites;
       await _store.renameSource(sourceId: sourceId, name: normalized);
       if (_disposed) return;
       state = state.copyWith(
         sources: List.unmodifiable(
-          <LibrarySource>[
+          _orderedSources([
             for (final source in state.sources)
               source.id == sourceId
                   ? source.copyWith(name: normalized)
                   : source,
-          ]..sort(_compareSources),
+          ]),
         ),
         isImporting: false,
         clearOperationMessage: true,
-        message: 'Renamed source.',
+        message: _tr('Renamed source.'),
       );
     } on Object catch (error) {
       _failOperation(error);
@@ -313,7 +380,7 @@ class LibraryController extends Notifier<LibraryState> {
 
   Future<void> deleteSource(String sourceId) async {
     if (_operationInProgress || state.recoveryRequired) return;
-    _startOperation('Deleting source…');
+    _startOperation(_tr('Deleting source…'));
     try {
       await _navigationWrites;
       await _store.deleteSource(sourceId);
@@ -356,7 +423,7 @@ class LibraryController extends Notifier<LibraryState> {
         clearGroup: !keepSelectedGroup,
         isImporting: false,
         clearOperationMessage: true,
-        message: 'Deleted source.',
+        message: _tr('Deleted source.'),
       );
       _queueNavigationSave();
     } on Object catch (error) {
@@ -384,11 +451,11 @@ class LibraryController extends Notifier<LibraryState> {
   }) async {
     if (state.recoveryRequired) {
       throw const LibraryDatabaseException(
-        'Restart or reset app data before syncing.',
+        'Restart or reset app data before importing sources.',
       );
     }
     if (_operationInProgress) {
-      throw StateError('Another library operation is in progress.');
+      throw StateError('Another operation is in progress.');
     }
     _connectInProgress = true;
     var shouldQueueNavSave = false;
@@ -446,9 +513,8 @@ class LibraryController extends Notifier<LibraryState> {
   }) async {
     final snapshot = await _store.load();
     if (_disposed) return;
-    final channels = snapshot.channels.toList()
-      ..sort((left, right) => left.name.compareTo(right.name));
-    final sources = snapshot.sources.toList()..sort(_compareSources);
+    final channels = _ordered(snapshot.channels);
+    final sources = _orderedSources(snapshot.sources);
 
     final previousSelected = state.selectedChannel;
     Channel? refreshedSelected;
@@ -518,6 +584,7 @@ class LibraryController extends Notifier<LibraryState> {
       clearLastChannel: !keepLast,
       recoveryRequired: false,
     );
+    _allowArtwork();
   }
 
   Future<void> _enterReloadRecoveryState({
@@ -533,9 +600,9 @@ class LibraryController extends Notifier<LibraryState> {
     if (_disposed) return;
     state = LibraryState(
       recoveryRequired: true,
-      error:
-          'The encrypted library could not be reloaded. Restart or reset app '
-          'data before making further changes.',
+      error: _tr(
+        'The encrypted library could not be reloaded. Restart or reset app data before making further changes.',
+      ),
     );
   }
 
@@ -561,7 +628,7 @@ class LibraryController extends Notifier<LibraryState> {
     state = state.copyWith(
       isImporting: false,
       clearOperationMessage: true,
-      error: const SensitiveDataRedactor().text(error.toString()),
+      error: _describe(error),
     );
   }
 
@@ -578,13 +645,13 @@ class LibraryController extends Notifier<LibraryState> {
       await _navigationWrites;
       await _store.reset();
       if (_disposed) return;
-      state = LibraryState(message: 'App data was reset.');
+      state = LibraryState(message: _tr('App data was reset.'));
     } on Object catch (error) {
       if (_disposed) return;
       state = state.copyWith(
         isResetting: false,
         recoveryRequired: wasRecoveryRequired,
-        error: const SensitiveDataRedactor().text(error.toString()),
+        error: _describe(error),
       );
     }
   }
@@ -598,14 +665,14 @@ class LibraryController extends Notifier<LibraryState> {
   }) async {
     if (state.recoveryRequired) {
       state = state.copyWith(
-        error: 'Restart or reset app data before importing sources.',
+        error: _tr('Restart or reset app data before importing sources.'),
         clearMessage: true,
       );
       return;
     }
     if (_operationInProgress) {
       state = state.copyWith(
-        error: 'Another operation is in progress.',
+        error: _tr('Another operation is in progress.'),
         clearMessage: true,
       );
       return;
@@ -635,7 +702,11 @@ class LibraryController extends Notifier<LibraryState> {
       );
       if (_disposed) return;
 
-      _publishSourceSnapshot(result, verb: 'Imported', guide: guide);
+      _publishSourceSnapshot(
+        result,
+        summary: 'Imported {n} channels.',
+        guide: guide,
+      );
     } on Object catch (error) {
       _failOperation(error);
     }
@@ -643,7 +714,7 @@ class LibraryController extends Notifier<LibraryState> {
 
   void _publishSourceSnapshot(
     PlaylistImportResult result, {
-    required String verb,
+    required String summary,
     required _GuideRefresh guide,
   }) {
     final otherChannels = state.channels
@@ -655,8 +726,7 @@ class LibraryController extends Notifier<LibraryState> {
     final otherSources = state.sources
         .where((source) => source.id != result.source.id)
         .toList();
-    final channels = [...otherChannels, ...result.channels]
-      ..sort((left, right) => left.name.compareTo(right.name));
+    final channels = _ordered([...otherChannels, ...result.channels]);
     final refreshedChannelIds = {
       for (final channel in result.channels) channel.id,
     };
@@ -694,15 +764,17 @@ class LibraryController extends Notifier<LibraryState> {
     final keepSelectedGroup =
         state.selectedGroup == null ||
         relevantChannels.any((channel) => channel.group == state.selectedGroup);
-    final warningSuffix = result.warnings.isEmpty
-        ? ''
-        : ' ${result.warnings.length} entries were skipped or limited.';
-    final guideSuffix = guide.error == null
-        ? ''
-        : ' The guide could not be loaded: ${guide.error}';
-    final guideTruncatedSuffix = guide.truncated
-        ? ' The guide was too large and was loaded only in part.'
-        : '';
+    final message = [
+      _tr(summary, {'n': result.channels.length}),
+      if (result.warnings.isNotEmpty)
+        _tr('{n} entries were skipped or limited.', {
+          'n': result.warnings.length,
+        }),
+      if (guide.error case final error?)
+        _tr('The guide could not be loaded: {error}', {'error': error}),
+      if (guide.truncated)
+        _tr('The guide was too large and was loaded only in part.'),
+    ].join(' ');
     final schedules =
         guide.schedules ??
         Map<ChannelIdentity, ChannelSchedule>.unmodifiable(
@@ -713,12 +785,12 @@ class LibraryController extends Notifier<LibraryState> {
                   !refreshedChannelIds.contains(identity.channelId),
             ),
         );
-    final sources = <LibrarySource>[
+    final sources = _orderedSources([
       ...otherSources,
       previousSource == null
           ? source
           : source.copyWith(name: previousSource.name),
-    ]..sort(_compareSources);
+    ]);
     state = state.copyWith(
       sources: List.unmodifiable(sources),
       channels: List.unmodifiable(channels),
@@ -732,10 +804,9 @@ class LibraryController extends Notifier<LibraryState> {
       isImporting: false,
       clearOperationMessage: true,
       clearError: true,
-      message:
-          '$verb ${result.channels.length} channels.$warningSuffix'
-          '$guideSuffix$guideTruncatedSuffix',
+      message: message,
     );
+    _allowArtwork();
     _queueNavigationSave();
   }
 
@@ -743,9 +814,11 @@ class LibraryController extends Notifier<LibraryState> {
     try {
       final snapshot = await _store.load();
       if (_disposed) return;
-      final channels = snapshot.channels.toList()
-        ..sort((left, right) => left.name.compareTo(right.name));
-      final sources = snapshot.sources.toList()..sort(_compareSources);
+      final channels = _ordered(snapshot.channels);
+      final sources = _orderedSources(snapshot.sources);
+      if (snapshot.navigation.language case final language?) {
+        ref.read(desktopLocaleProvider.notifier).setLocale(language);
+      }
       state = state.copyWith(
         sources: List.unmodifiable(sources),
         channels: List.unmodifiable(channels),
@@ -764,7 +837,7 @@ class LibraryController extends Notifier<LibraryState> {
       state = state.copyWith(
         isLoading: false,
         recoveryRequired: true,
-        error: const SensitiveDataRedactor().text(error.toString()),
+        error: _describe(error),
       );
     }
   }
@@ -801,11 +874,7 @@ class LibraryController extends Notifier<LibraryState> {
       );
       return (schedules: schedules, error: null, truncated: guide.truncated);
     } on Object catch (error) {
-      return (
-        schedules: null,
-        error: const SensitiveDataRedactor().text(error.toString()),
-        truncated: false,
-      );
+      return (schedules: null, error: _describe(error), truncated: false);
     }
   }
 
@@ -816,15 +885,13 @@ class LibraryController extends Notifier<LibraryState> {
       selectedSourceId: state.selectedSourceId,
       selectedGroup: state.selectedGroup,
       lastChannel: state.lastChannelIdentity,
+      language: ref.read(desktopLocaleProvider.notifier).chosen,
     );
     _navigationWrites = _navigationWrites
         .then((_) => store.saveNavigation(navigation))
-        .onError((error, stackTrace) {
+        .onError<Object>((error, _) {
           if (_disposed) return;
-          state = state.copyWith(
-            error: const SensitiveDataRedactor().text(error.toString()),
-            clearMessage: true,
-          );
+          state = state.copyWith(error: _describe(error), clearMessage: true);
         });
   }
 
@@ -837,10 +904,12 @@ class LibraryController extends Notifier<LibraryState> {
     }
   }
 
-  static int _compareSources(LibrarySource left, LibrarySource right) {
-    final byName = left.name.toLowerCase().compareTo(right.name.toLowerCase());
-    return byName != 0 ? byName : left.id.compareTo(right.id);
-  }
+  // The ID settles equal names, so a list looks the same after a restart.
+  static List<Channel> _ordered(Iterable<Channel> channels) =>
+      inNaturalOrder(channels, (channel) => '${channel.name}\n${channel.id}');
+
+  static List<LibrarySource> _orderedSources(Iterable<LibrarySource> sources) =>
+      inNaturalOrder(sources, (source) => '${source.name}\n${source.id}');
 }
 
 typedef _GuideRefresh = ({

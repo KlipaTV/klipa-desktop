@@ -22,6 +22,15 @@ class GuideDownloadException implements Exception {
   String toString() => message;
 }
 
+class ImageDownloadException implements Exception {
+  const ImageDownloadException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class _BoundedDownloadException implements Exception {
   const _BoundedDownloadException(this.message);
 
@@ -34,9 +43,11 @@ class BoundedHttpClient {
 
   static const int maxBytes = 25 * 1024 * 1024;
   static const int maxGuideBytes = 32 * 1024 * 1024;
+  static const int maxImageBytes = 2 * 1024 * 1024;
   static const int maxRedirects = 5;
   static const Duration totalTimeout = Duration(seconds: 60);
   static const Duration guideTotalTimeout = Duration(seconds: 120);
+  static const Duration imageTotalTimeout = Duration(seconds: 15);
 
   final NetworkPolicy _networkPolicy;
 
@@ -111,6 +122,31 @@ class BoundedHttpClient {
       throw const GuideDownloadException(
         'The guide connection ended before the response was complete.',
       );
+    }
+  }
+
+  /// Downloads one logo or programme image. Artwork is decoration, so every
+  /// failure is the same to the caller: there is no picture.
+  Future<Uint8List> getImage(
+    Uri initialUri, {
+    required bool allowPrivateNetwork,
+  }) async {
+    try {
+      return await _download(
+        initialUri,
+        allowPrivateNetwork: allowPrivateNetwork,
+        byteLimit: maxImageBytes,
+        resourceName: 'image',
+        timeout: imageTotalTimeout,
+      );
+    } on _BoundedDownloadException catch (error) {
+      throw ImageDownloadException(error.message);
+    } on NetworkPolicyException catch (error) {
+      throw ImageDownloadException(error.message);
+    } on TimeoutException {
+      throw const ImageDownloadException('The image request timed out.');
+    } on IOException {
+      throw const ImageDownloadException('The image could not be downloaded.');
     }
   }
 

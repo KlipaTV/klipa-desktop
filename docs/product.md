@@ -42,11 +42,11 @@ must be pinned, inventoried, and reviewed before any binary is distributed.
 
 ## Promotion boundary
 
-Klipa mobile may appear only as a secondary onboarding link, compact library
-footer link, About link, and website/README link. No modal, timer, notification,
+Klipa mobile may appear only as one entry of the More menu and as a
+website/README link. No modal, timer, notification,
 or playback overlay may promote the mobile app.
 
-Optional support follows the same rule. One "Support Klipa" footer link (and
-its compact rail button) opens `https://klipa.tv/support/` in the browser.
+Optional support follows the same rule. One "Support Klipa" entry in the same
+menu opens `https://klipa.tv/support/` in the browser.
 Paying unlocks nothing, the app never asks or reminds, and no payment happens
 inside the app. The link stays out of the app until that page is live.

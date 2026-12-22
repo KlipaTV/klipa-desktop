@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/app_theme.dart';
+import '../../app/desktop_l10n.dart';
 import '../../data/source_transfer_service.dart';
 
 typedef SourceTransferImport = ({
@@ -63,7 +63,9 @@ class _SourceTransferDialogState extends ConsumerState<SourceTransferDialog> {
     final error = _error;
     return AlertDialog(
       title: Text(
-        source == null ? 'Receive from phone' : 'Import received source?',
+        source == null
+            ? context.strings.receiveFromPhone
+            : context.tr('Import received source?'),
       ),
       scrollable: true,
       content: SizedBox(
@@ -74,7 +76,9 @@ class _SourceTransferDialogState extends ConsumerState<SourceTransferDialog> {
           children: [
             if (source != null) ...[
               Text(
-                source.xtreamLogin == null ? 'M3U playlist' : 'Xtream login',
+                context.tr(
+                  source.xtreamLogin == null ? 'M3U playlist' : 'Xtream login',
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -83,23 +87,19 @@ class _SourceTransferDialogState extends ConsumerState<SourceTransferDialog> {
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              const SizedBox(height: 14),
-              const ProviderTrustNotice(),
-              const SizedBox(height: 8),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('Allow local/private network addresses'),
-                subtitle: const Text(
-                  'Enable this only for a source you trust on your local network.',
-                ),
+              const SizedBox(height: 10),
+              PrivateNetworkOption(
                 value: _allowPrivateNetwork,
                 onChanged: (value) =>
-                    setState(() => _allowPrivateNetwork = value ?? false),
+                    setState(() => _allowPrivateNetwork = value),
               ),
+              const SizedBox(height: 10),
+              const ProviderTrustNotice(),
             ] else if (code != null) ...[
-              const Text(
-                'In Klipa on your phone, go to Settings → Send to another device and enter this code.',
+              Text(
+                context.tr(
+                  'In Klipa on your phone, go to Settings → Send to another device and enter this code.',
+                ),
               ),
               const SizedBox(height: 14),
               Center(
@@ -114,25 +114,27 @@ class _SourceTransferDialogState extends ConsumerState<SourceTransferDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Waiting for your phone. The code expires in five minutes.',
+              Text(
+                context.tr(
+                  'Waiting for your phone. The code expires in five minutes.',
+                ),
               ),
             ] else if (_service != null) ...[
-              const Text('Generating a one-time code…'),
+              Text(context.tr('Generating a one-time code…')),
               const SizedBox(height: 12),
               const LinearProgressIndicator(),
             ] else ...[
-              const Text(
-                'Send an M3U URL or Xtream login from Klipa on your phone. '
-                'The source goes through klipa.tv over HTTPS and is held '
-                'in memory for up to 60 seconds after you send it.',
+              Text(
+                context.tr(
+                  'Send a playlist link or Xtream login from Klipa on your phone. It travels through klipa.tv over HTTPS and is kept in memory for up to 60 seconds.',
+                ),
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    error,
+                    context.tr(error),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -146,7 +148,7 @@ class _SourceTransferDialogState extends ConsumerState<SourceTransferDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.strings.cancel),
         ),
         if (source != null)
           FilledButton(
@@ -154,35 +156,56 @@ class _SourceTransferDialogState extends ConsumerState<SourceTransferDialog> {
               source: source,
               allowPrivateNetwork: _allowPrivateNetwork,
             )),
-            child: const Text('Import'),
+            child: Text(context.strings.importAction),
           )
         else if (_service == null)
           FilledButton(
             onPressed: _generateCode,
-            child: const Text('Generate code'),
+            child: Text(context.tr('Generate code')),
           ),
       ],
     );
   }
 }
 
+/// The opt-in that lets a source reach the local network, off by default.
+class PrivateNetworkOption extends StatelessWidget {
+  const PrivateNetworkOption({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => CheckboxListTile(
+    value: value,
+    contentPadding: EdgeInsets.zero,
+    controlAffinity: ListTileControlAffinity.leading,
+    title: Text(
+      context.tr('Allow local/private network addresses'),
+      style: Theme.of(context).textTheme.bodyLarge,
+    ),
+    subtitle: Text(
+      context.tr(
+        'Only enable this for a trusted provider or a server on your LAN.',
+      ),
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+    onChanged: (value) => onChanged(value ?? false),
+  );
+}
+
 class ProviderTrustNotice extends StatelessWidget {
   const ProviderTrustNotice({super.key});
 
   @override
-  Widget build(BuildContext context) => const Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(Icons.security_rounded, size: 18, color: KlipaColors.warning),
-      SizedBox(width: 8),
-      Expanded(
-        child: Text(
-          'Only continue with a source you trust. HLS/DASH streams can send '
-          'the player to additional hosts; Klipa does not proxy or validate '
-          'every nested media request.',
-          style: TextStyle(color: KlipaColors.foregroundDim, fontSize: 12),
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => Text(
+    context.tr(
+      'Only continue with a source you trust. Its streams decide which servers the player connects to, and Klipa cannot check every one of them.',
+    ),
+    style: Theme.of(context).textTheme.bodySmall,
   );
 }

@@ -19,13 +19,16 @@ playback architecture and is disclosed before every source import.
 | XMLTV parsing/cache | Background event parser; 32 MiB compressed and 256 MiB decompressed limits; 500,000 retained-programme cap and bounded time window; strict UTF-8, nesting and field limits; DTD/entities rejected; explicit timezone conversion; exact provider guide-ID matching; atomic encrypted replacement preserves the last unexpired snapshot |
 | Playlist directives | Only User-Agent, Referer and Origin are accepted; CR/LF values and privileged headers are dropped |
 | Playback | At most one native player; teardown precedes replacement; stale events are rejected; first-media readiness is bounded and retryable; a native error fails playback only if the picture has not moved on after two seconds; a channel that stopped after it played is reopened from the same user-added address at most five times with a capped backoff (about half a minute in all); protocol allowlist is TCP, TLS, HTTP, HTTPS and crypto; libmpv config/scripts, URL extractors, unsafe playlists, cookies, and external-file autoload are disabled; TLS verification is forced; network operations use a 30-second timeout; no local file protocol; native errors are replaced with a generic user message; libmpv may resolve HLS/DASH references and redirects outside the Dart destination validator |
-| Remote artwork | Disabled. The alpha renders local initials, so an imported logo cannot trigger a nested request |
+| Remote artwork | Channel logos and programme pictures named by the user's playlist or guide. None is requested at startup: the gate opens only when the user plays, imports, refreshes or syncs, and closes with the app. Requests use the bounded client (HTTP(S), DNS/private-network classification with the source's own LAN opt-in, redirect and TLS-downgrade rules) with a 2 MiB and 15 s limit, at most six at a time and only for rows on screen. The first bytes must be PNG, JPEG, WebP or GIF; pictures over 4096 px a side or 16 megapixels are not decoded; one frame is decoded, no larger than shown. No cookie or credential is sent, nothing is written to disk, and a failed address is not asked again until the next start. Hosts that serve the pictures see the computer's IP address, as they do in any player |
 | Diagnostics | Common credentials, secret fields and complete URL paths/query/fragment data are redacted; no telemetry or remote logging |
 | Local storage | Desktop imports, favorites, bounded navigation, provider guide IDs, optional M3U guide URLs, and programme snapshots are saved in SQLite3MultipleCiphers; UI state receives source summaries and stable identities without locations or credentials; restored navigation is validated and never autoplays; refresh reads secrets transiently and publishes only after an atomic replacement succeeds; schema v5 preserves stable favorites, the last valid EPG snapshot, and atomic Klipa Connect sync metadata; confirmed delete cascades all source data; a random 256-bit key is sealed with Windows DPAPI or Linux Secret Service; there is no plaintext fallback; tests scan the database, live WAL and SHM for seeded secrets and cover wrong/missing keys plus reset primitives |
 | Secrets in source | No provider fixture, host, account, token, certificate bypass or signing credential is committed |
 
 The app contacts klipa.tv only on explicit user action:
 
+- **Public channels:** the picker asks `api.klipa.tv` for the list of countries
+  when the user opens it, and imports the chosen playlist from the same host
+  after the user confirms. The channels play directly from their broadcasters.
 - **One-time source transfer:** contacts klipa.tv only after the user generates
   a transfer code. It requires a token-bound code, polls over HTTPS with
   redirects disabled, and closes the connection after receipt or cancellation.
@@ -34,7 +37,7 @@ The app contacts klipa.tv only on explicit user action:
   before a provider request, and keeps private network access off by default.
   M3U sources requiring custom request headers are unsupported in desktop
   transfer.
-- **Klipa Connect household sync:** strictly manual and user-triggered (Create,
+- **Klipa Connect sync:** strictly manual and user-triggered (Create,
   Join, Sync now, or Delete from server); never runs at startup or in the
   background. Derives separate household ID, Bearer authentication token, and
   AES-256-GCM snapshot key locally via HKDF-SHA256 from a 256-bit recovery key
@@ -54,7 +57,7 @@ The app contacts klipa.tv only on explicit user action:
   while the app remains open; OS clipboard history and external clipboard
   managers are outside the app's control.
 - **Klipa Connect zero-knowledge QR pairing:** starts only when the user clicks
-  "Pair with QR code from phone". Requests a token-bound one-shot relay slot
+  "Link with QR from phone". Requests a token-bound one-shot relay slot
   (`X-Klipa-Require-Claim-Token: 1`, redirects disabled, 64 KiB response cap),
   generates a fresh 256-bit ephemeral pairing key locally, and encodes
   `https://klipa.tv/p/sync#code=XXX-XXX&key=<base64url>` into a locally rendered

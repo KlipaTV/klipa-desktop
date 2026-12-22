@@ -17,7 +17,10 @@ Public source, pre-release candidate (one tagged Linux release exists; see the
 - Native Windows and Linux Flutter runners in one local Git repository
 - Klipa desktop shell, bounded M3U import, search and single-player vertical slice
 - Masked Xtream login with bounded, live-only account/category/stream requests
-- Compact category filtering and background-isolate playlist parsing
+- A rail with the library, its sources and its categories, slim channel rows with
+  logos, and background-isolate playlist parsing
+- Interface in English, Spanish, Portuguese, French, German, Italian, Basque,
+  Polish, Turkish, Arabic (right to left) and Chinese
 - Compact live controls for play/pause, mute, app-session volume, fit mode and
   native full screen on Windows and Linux, with focus-scoped keyboard shortcuts,
   channel up/down from the player, and playback-only auto-hide of the controls
@@ -28,7 +31,7 @@ Public source, pre-release candidate (one tagged Linux release exists; see the
 - Strict HTTP(S), redirect, size, header, protocol and private-network controls
 - Receive one M3U URL or Xtream login from Klipa on your phone with a one-time
   code. Review the source and confirm before the desktop app connects to it.
-- Optional manual end-to-end encrypted household sync (Klipa Connect) across
+- Optional manual end-to-end encrypted sync (Klipa Connect) across
   phone, TV, and desktop using a 256-bit recovery key that never leaves your
   devices; sync never runs at startup or in the background.
 - Import-time disclosure that HLS/DASH sources may choose nested media hosts;
@@ -111,9 +114,11 @@ Linux uses the same encrypted database and stores only its random key in the
 desktop Secret Service keyring.
 
 The application has no telemetry, update checks, guide proxy, or startup
-network requests. Playlist, guide, artwork and media requests go directly to
-the user-added source. The optional device transfer contacts klipa.tv when
-you generate a code and closes when the source arrives or you cancel.
+network requests. Playlist, guide and media requests go directly to the
+user-added source. Logos and programme pictures load from the addresses that
+source names, and only after you play, import, refresh or sync. The optional
+device transfer, public channels and Klipa Connect contact klipa.tv only when
+you open them.
 
 Repository collaboration and agent handoff rules are in
 [`AGENTS.md`](AGENTS.md). Read them before changing source, packaging, security,

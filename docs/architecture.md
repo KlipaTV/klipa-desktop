@@ -7,6 +7,17 @@ Flutter view -> Riverpod controller -> concrete repository/service
                                       -> media player port
 ```
 
+The library screen is one row of three panes: `SourceRail` (library, sources,
+categories), `ChannelBrowser` (search and rows) and `PlayerPane`, which shows
+`IdleStage` until a channel is chosen. Below 1100 px the rail keeps only its
+buttons and the filters move above the channel list.
+
+Interface texts live in two places: `DesktopStrings` for the first screen and
+the shared labels, and `translationCatalog` for everything else, keyed by the
+English text. `context.tr('…')` looks a text up and falls back to English, so a
+rare technical error is readable but untranslated. A test checks that every
+text the interface asks for has its ten translations.
+
 There is no event bus, service locator, generic repository base, use-case class
 per action, webview, local server, plugin system, or background scheduler.
 
@@ -67,7 +78,10 @@ Guide refresh follows the same commit-before-publish rule. Xtream XMLTV is
 downloaded directly from the saved provider, parsed off the UI isolate, and
 atomically committed before schedules are published. Failure leaves playback
 and the previous unexpired schedule usable. Startup reads the encrypted cache
-only and never refreshes over the network.
+only and never refreshes over the network. While the library stays open, the
+programmes on screen advance each minute, and the encrypted cache is read again
+every ten.
+
 
 ## Runtime network boundary
 
@@ -81,9 +95,13 @@ user explicitly starts QR pairing to receive an end-to-end encrypted household
 key from a connected phone; all encryption, decryption, compression, and
 3-way merging run off the UI isolate, QR matrices are rendered by a small
 zero-dependency pure-Dart ISO/IEC 18004 encoder, and the synced library plus
-cursor commit atomically in one SQLite transaction. Playlist, guide, artwork, and media
+cursor commit atomically in one SQLite transaction. Playlist, guide, and media
 requests are allowed only toward user-configured provider locations after the
-relevant user action. Xtream XMLTV is derived from the saved provider origin;
+relevant user action. Logos and programme pictures come from the addresses the
+playlist or guide names and wait for the first of those actions in each
+session: `ArtworkScope` hands the widgets a loader only once
+`artworkAccessProvider` is open. The public-channels picker contacts
+`api.klipa.tv` when the user opens it. Xtream XMLTV is derived from the saved provider origin;
 M3U XMLTV requires an explicit URL and is never guessed or discovered. A
 promotional Klipa link must be an explicit action that opens the system browser.
 
@@ -100,7 +118,7 @@ published to the UI. Refresh prunes favorites only when their stable channel
 identity disappears, while source deletion removes them through the database
 foreign-key cascade.
 
-The last source, group, and channel identity are stored together as one bounded
+The last source, group, channel identity, and chosen language are stored together as one bounded
 encrypted navigation record. Restore validates every identity against the
 current library, restores filters, and exposes the surviving last channel only
 as an explicit Resume action. Startup never creates a media player or contacts
