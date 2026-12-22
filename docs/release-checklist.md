@@ -32,8 +32,8 @@ Cut on 2026-12-22 with the owner's approval.
   of `0.1.10.0` (the usual `runFullTrust` warning, justification carried over).
   All 11 listings were rewritten: description, features, release notes, search
   terms (empty until now), three screenshots per language with captions, and
-  poster and box art. Set to publish as soon as it passes: **Update in
-  certification** at the time of writing.
+  poster and box art. Passed certification the same night: **Update in
+  publishing** at the time of writing.
 - Gates run: `dart format`, `flutter analyze --fatal-infos --fatal-warnings`
   (0 issues), `flutter test` on Linux (244 passed, 3 skipped), Store listing
   check (11 locales pass), grype over the source SBOM (152 components, 0
